@@ -1,0 +1,33 @@
+import * as React from "react"
+
+import { Button, Card, TextField } from "@/components/gaps/primitives"
+import { devUser } from "@/lib/api"
+import { useI18n } from "@/i18n"
+
+export function DevLogin({ onDone }: { onDone: () => void }) {
+  const { t } = useI18n()
+  const [email, setEmail] = React.useState("admin@example.com")
+  return (
+    <div className="grid min-h-dvh place-items-center p-4">
+      <Card className="w-full max-w-sm">
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            devUser.set(email.trim().toLowerCase())
+            onDone()
+          }}
+        >
+          <div className="flex flex-col gap-1">
+            <h1 className="text-lg font-semibold">{t("dev.title")}</h1>
+            <p className="text-sm text-muted-foreground">{t("dev.desc")}</p>
+          </div>
+          <TextField label={t("dev.email")} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Button type="submit" variant="primary">
+            {t("dev.enter")}
+          </Button>
+        </form>
+      </Card>
+    </div>
+  )
+}

@@ -7,7 +7,7 @@
 
 | 阶段 | 内容 | 状态 |
 | --- | --- | --- |
-| M0 基础 | 数据库与权限、登录、项目与成员、事实库 | 接口完成，界面待做 |
+| M0 基础 | 数据库与权限、登录、项目与成员、事实库 | 接口和界面完成 |
 | M1 主线 | 写稿 agent、草稿与审批、X 自动发布、Reddit/HN 发布包 | 未开始 |
 | M2–M4 | 采集与选题、监测与周报、新建向导与多项目 | 未开始 |
 
@@ -18,17 +18,20 @@
 - 定时：Cron Triggers，每 5 分钟一次总调度
 - 登录：Cloudflare Access；项目级权限由 `members` 表判断
 - 模型：Anthropic API，默认 `claude-opus-5-5`，可按项目、按 agent 覆盖（`projects.agent_config`）
-- 前端：React + Vite + freeui（待接入）
+- 前端：React 19 + Vite + Tailwind v4 + freeui，构建后由同一个 Worker 提供（`apps/web`）
 
 ## 本地开发
 
 ```bash
 pnpm install
-cd apps/server
-pnpm db:migrate:local   # 在本地 D1 上执行迁移
-pnpm dev                # http://localhost:8787
-pnpm test               # 单元测试（node:sqlite 内存库，跑真实迁移）
+pnpm --filter server db:migrate:local   # 在本地 D1 上执行迁移
+pnpm build                              # 构建界面到 apps/web/dist
+pnpm dev                                # 接口和界面都在 http://localhost:8787
+pnpm dev:web                            # 改界面时用：Vite 热更新 http://localhost:5173，/api 转发到 8787
+pnpm test                               # 单元测试（node:sqlite 内存库，跑真实迁移）
 ```
+
+打开页面后填一个邮箱登录，`admin@example.com` 是管理员。
 
 本地环境（`ENVIRONMENT=dev`）用请求头 `X-Dev-User: <邮箱>` 代替 Cloudflare Access。
 `admin@example.com` 是本地的系统管理员（`BOOTSTRAP_ADMIN_EMAILS`）。
@@ -39,6 +42,22 @@ curl -H 'x-dev-user: admin@example.com' -H 'content-type: application/json' \
 ```
 
 需要调用模型的接口（事实批量导入）要在 `apps/server/.dev.vars` 里写 `ANTHROPIC_API_KEY=...`。
+
+## 界面与 freeui
+
+界面组件来自 [freeui](https://freeui.dev)，用 shadcn CLI 安装，源码会写进 `apps/web/src/components`：
+
+```bash
+cd apps/web
+npx shadcn@latest add @freeui/data-table   # components.json 里已注册 @freeui 命名空间
+```
+
+已安装：dashboard-shell、data-table、segmented-control、animated-tabs、async-button、hold-button、
+toast-stack、copy-button、command-palette、animated-tooltip、animated-input、text-shimmer、
+number-ticker、sparkline、stat-cards。主题变量复制自 freeui，支持浅色和深色。
+
+freeui 缺少的基础组件（普通按钮、状态徽标、多行输入、下拉、对话框、卡片、空状态）暂时放在
+`apps/web/src/components/gaps`，清单和补进 freeui 的计划见那里的 README（PRD U-2）。
 
 ## 接口一览（M0）
 

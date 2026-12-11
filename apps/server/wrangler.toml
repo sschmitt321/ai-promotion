@@ -3,6 +3,12 @@ main = "src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# The UI (apps/web) is built to static files and served by the same Worker; /api/* runs the Worker first.
+[assets]
+directory = "../web/dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
 [vars]
 ENVIRONMENT = "dev"
 DEFAULT_MODEL = "claude-opus-5-5"
