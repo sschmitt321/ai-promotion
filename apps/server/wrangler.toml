@@ -1,0 +1,33 @@
+name = "ai-promotion-dev"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+ENVIRONMENT = "dev"
+DEFAULT_MODEL = "claude-opus-5-5"
+# Local dev: the X-Dev-User header stands in for Cloudflare Access.
+BOOTSTRAP_ADMIN_EMAILS = "admin@example.com"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ai-promotion-dev"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+# Preview and production each have their own D1 database (PRD §11.1).
+# Fill database_id after `wrangler d1 create`. Secrets: ANTHROPIC_API_KEY, ACCESS_AUD.
+[env.preview]
+name = "ai-promotion-preview"
+vars = { ENVIRONMENT = "preview", DEFAULT_MODEL = "claude-opus-5-5", ACCESS_TEAM_DOMAIN = "", BOOTSTRAP_ADMIN_EMAILS = "" }
+triggers = { crons = ["*/5 * * * *"] }
+d1_databases = [{ binding = "DB", database_name = "ai-promotion-preview", database_id = "REPLACE_ME", migrations_dir = "migrations" }]
+
+[env.production]
+name = "ai-promotion"
+vars = { ENVIRONMENT = "production", DEFAULT_MODEL = "claude-opus-5-5", ACCESS_TEAM_DOMAIN = "", BOOTSTRAP_ADMIN_EMAILS = "" }
+triggers = { crons = ["*/5 * * * *"] }
+d1_databases = [{ binding = "DB", database_name = "ai-promotion", database_id = "REPLACE_ME", migrations_dir = "migrations" }]

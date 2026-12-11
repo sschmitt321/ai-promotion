@@ -1,0 +1,43 @@
+import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
+import { authenticate, type AppEnv } from "./auth";
+import type { Db } from "./db/client";
+import type { ModelClient } from "./agents/model";
+import { factRoutes } from "./routes/facts";
+import { projectRoutes } from "./routes/projects";
+
+export type AppDeps = {
+  /** Builds the database handle for a request (D1 in Workers, node:sqlite in tests). */
+  db: (env: AppEnv["Bindings"]) => Db;
+  /** Optional model client override (tests). */
+  modelClient?: ModelClient;
+};
+
+export function createApp(deps: AppDeps) {
+  const app = new Hono<AppEnv & { Variables: { modelClient?: ModelClient } }>();
+
+  app.onError((err, c) => {
+    if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
+    console.error(err);
+    return c.json({ error: "internal error" }, 500);
+  });
+
+  app.get("/api/health", (c) => c.json({ ok: true, env: c.env.ENVIRONMENT }));
+
+  const api = new Hono<AppEnv & { Variables: { modelClient?: ModelClient } }>();
+  api.use("*", async (c, next) => {
+    c.set("db", deps.db(c.env));
+    if (deps.modelClient) c.set("modelClient", deps.modelClient);
+    await next();
+  });
+  api.use("*", authenticate);
+  api.get("/me", (c) => {
+    const u = c.get("user");
+    return c.json({ email: u.email, isAdmin: u.isAdmin, approverOf: [...u.approverOf] });
+  });
+  api.route("/projects", projectRoutes);
+  api.route("/projects/:pid", factRoutes);
+
+  app.route("/api", api);
+  return app;
+}

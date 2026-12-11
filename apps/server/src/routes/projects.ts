@@ -1,0 +1,81 @@
+import { zValidator } from "@hono/zod-validator";
+import { Hono } from "hono";
+import { z } from "zod";
+import { requireAdmin, requireProjectAccess, type AppEnv } from "../auth";
+import { PROJECT_STATUS } from "../db/schema";
+import { budgetState } from "../services/budget";
+import { addListItem, DEFAULT_FINANCE_BANNED } from "../services/facts";
+import {
+  addApprover,
+  changeStatus,
+  createProject,
+  getProject,
+  listMembers,
+  listProjects,
+  removeMember,
+  updateProject,
+} from "../services/projects";
+
+const CreateProject = z.object({
+  name: z.string().min(1).max(100),
+  domain: z.string().max(200).nullish(),
+  timezone: z.string().default("Asia/Shanghai"),
+  contentLanguage: z.string().default("zh-CN"),
+  monthlyBudgetUsd: z.number().positive().nullish(),
+  /** S-6: seed the default banned-phrase list for financial projects. */
+  finance: z.boolean().default(false),
+});
+
+const UpdateProject = z.object({
+  name: z.string().min(1).max(100).optional(),
+  domain: z.string().max(200).nullish(),
+  timezone: z.string().optional(),
+  contentLanguage: z.string().optional(),
+  monthlyBudgetUsd: z.number().positive().nullish(),
+  contentMix: z.record(z.string(), z.number().min(0).max(1)).optional(),
+  agentConfig: z.record(z.string(), z.object({ model: z.string().optional(), prompt: z.string().optional() })).optional(),
+});
+
+export const projectRoutes = new Hono<AppEnv>()
+  .get("/", async (c) => c.json(await listProjects(c.get("db"), c.get("user"))))
+  .post("/", zValidator("json", CreateProject), async (c) => {
+    const user = c.get("user");
+    requireAdmin(user);
+    const { finance, ...input } = c.req.valid("json");
+    const db = c.get("db");
+    const p = await createProject(db, user.email, input);
+    if (finance) for (const phrase of DEFAULT_FINANCE_BANNED) await addListItem(db, p.id, user.email, "banned_phrase", phrase);
+    return c.json(p, 201);
+  })
+  .get("/:pid", async (c) => {
+    const pid = c.req.param("pid");
+    requireProjectAccess(c.get("user"), pid);
+    const db = c.get("db");
+    return c.json({ ...(await getProject(db, pid)), budget: await budgetState(db, pid) });
+  })
+  .patch("/:pid", zValidator("json", UpdateProject), async (c) => {
+    const user = c.get("user");
+    requireAdmin(user);
+    return c.json(await updateProject(c.get("db"), user.email, c.req.param("pid"), c.req.valid("json")));
+  })
+  .post("/:pid/status", zValidator("json", z.object({ status: z.enum(PROJECT_STATUS) })), async (c) => {
+    const user = c.get("user");
+    requireAdmin(user);
+    return c.json(await changeStatus(c.get("db"), user.email, c.req.param("pid"), c.req.valid("json").status));
+  })
+  .get("/:pid/members", async (c) => {
+    const pid = c.req.param("pid");
+    requireProjectAccess(c.get("user"), pid);
+    return c.json(await listMembers(c.get("db"), pid));
+  })
+  .post("/:pid/members", zValidator("json", z.object({ email: z.email() })), async (c) => {
+    const user = c.get("user");
+    requireAdmin(user);
+    return c.json(await addApprover(c.get("db"), user.email, c.req.param("pid"), c.req.valid("json").email), 201);
+  })
+  .delete("/:pid/members/:mid", async (c) => {
+    const user = c.get("user");
+    requireAdmin(user);
+    return c.json(await removeMember(c.get("db"), user.email, c.req.param("pid"), c.req.param("mid")));
+  });
+

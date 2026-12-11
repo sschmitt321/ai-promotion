@@ -1,0 +1,71 @@
+# AI 推广系统
+
+让没有市场人力的项目，由 AI agent 完成选题、写稿、排期、发布和监测，人只负责审批和确认事实。
+需求见 PRD《AI 推广系统产品需求文档》。
+
+## 当前进度
+
+| 阶段 | 内容 | 状态 |
+| --- | --- | --- |
+| M0 基础 | 数据库与权限、登录、项目与成员、事实库 | 接口完成，界面待做 |
+| M1 主线 | 写稿 agent、草稿与审批、X 自动发布、Reddit/HN 发布包 | 未开始 |
+| M2–M4 | 采集与选题、监测与周报、新建向导与多项目 | 未开始 |
+
+## 技术栈（PRD §11.1）
+
+- 接口：Hono（TypeScript）跑在 Cloudflare Workers
+- 数据库：D1 + Drizzle ORM，迁移脚本在 `apps/server/migrations`
+- 定时：Cron Triggers，每 5 分钟一次总调度
+- 登录：Cloudflare Access；项目级权限由 `members` 表判断
+- 模型：Anthropic API，默认 `claude-opus-5-5`，可按项目、按 agent 覆盖（`projects.agent_config`）
+- 前端：React + Vite + freeui（待接入）
+
+## 本地开发
+
+```bash
+pnpm install
+cd apps/server
+pnpm db:migrate:local   # 在本地 D1 上执行迁移
+pnpm dev                # http://localhost:8787
+pnpm test               # 单元测试（node:sqlite 内存库，跑真实迁移）
+```
+
+本地环境（`ENVIRONMENT=dev`）用请求头 `X-Dev-User: <邮箱>` 代替 Cloudflare Access。
+`admin@example.com` 是本地的系统管理员（`BOOTSTRAP_ADMIN_EMAILS`）。
+
+```bash
+curl -H 'x-dev-user: admin@example.com' -H 'content-type: application/json' \
+  -X POST localhost:8787/api/projects -d '{"name":"StableFlow","finance":true}'
+```
+
+需要调用模型的接口（事实批量导入）要在 `apps/server/.dev.vars` 里写 `ANTHROPIC_API_KEY=...`。
+
+## 接口一览（M0）
+
+| 方法 | 路径 | 谁能用 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/api/me` | 所有成员 | 当前用户与权限 |
+| GET/POST | `/api/projects` | 列表：所有成员；新建：管理员 | 审批人只看到自己的项目（P-10）；`finance: true` 预置禁用说法（S-6） |
+| GET/PATCH | `/api/projects/:pid` | 查看：成员；修改：管理员 | 含本月预算用量（P-9） |
+| POST | `/api/projects/:pid/status` | 管理员 | 状态机（P-4），进入运行中需审批人和已核实事实（P-6），归档作废凭证（P-8） |
+| GET/POST/DELETE | `/api/projects/:pid/members` | 管理员 | 指派审批人 |
+| GET/POST | `/api/projects/:pid/facts` | 本项目成员 | `verify: true` 由人直接确认 |
+| POST | `/api/projects/:pid/facts/import` | 本项目成员 | 粘贴文本，由 agent 拆成待确认事实（F-4） |
+| PATCH | `/api/projects/:pid/facts/:id` | 本项目成员 | 编辑，记录修改差异 |
+| POST | `/api/projects/:pid/facts/:id/verify` · `/invalidate` | 本项目成员 | 确认、作废 |
+| GET/POST/PATCH | `/api/projects/:pid/lists` | 本项目成员 | 关键词、问题、禁用说法、禁区主题 |
+| GET | `/api/projects/:pid/logs` | 本项目成员 | 操作日志 |
+
+## 安全约定
+
+- 除 `projects`、`members` 外，每张表都带 `project_id`，所有查询都按项目过滤；测试覆盖了跨项目访问。
+- `approvals` 和 `logs` 由数据库触发器保证只能追加，不能修改或删除（S-7）。
+- Agent 只能提交待确认的事实；外部内容放在 `<material>` 标签里，作为数据交给模型（S-4）。
+- 每次 agent 运行都记录模型、耗时、费用，计入项目预算；预算用完时自动出稿暂停。
+
+## 部署
+
+1. `wrangler d1 create ai-promotion-preview` 和 `wrangler d1 create ai-promotion`，把 id 填进 `wrangler.toml`
+2. 配置 Cloudflare Access 应用，填 `ACCESS_TEAM_DOMAIN`，用 `wrangler secret put ACCESS_AUD --env <env>` 设置 audience
+3. `wrangler secret put ANTHROPIC_API_KEY --env <env>`
+4. `wrangler d1 migrations apply DB --remote --env <env>`，然后 `pnpm deploy:preview`
