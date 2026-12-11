@@ -52,6 +52,23 @@ export async function createFacts(
 ) {
   if (items.length === 0) return [];
   if (opts.isAgent && opts.verify) throw badRequest("agents cannot verify facts");
+  if (opts.isAgent) {
+    // Importing the same material twice should not double the library: skip statements already
+    // pending or verified (case and spacing ignored), and repeats within the batch.
+    const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.。]$/, "");
+    const existing = await db
+      .select({ statement: facts.statement })
+      .from(facts)
+      .where(and(eq(facts.projectId, projectId), inArray(facts.status, ["pending", "verified"])));
+    const seen = new Set(existing.map((f) => norm(f.statement)));
+    items = items.filter((it) => {
+      const k = norm(it.statement);
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    if (items.length === 0) return [];
+  }
   const seqs = await nextSeq(db, projectId, items.length);
   const now = Date.now();
   const values = items.map((it, i) => ({

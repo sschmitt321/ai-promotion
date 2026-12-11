@@ -37,5 +37,5 @@ export async function runChecker(model: ModelClient, modelId: string, sentences:
     `<facts>\n${facts.map((f) => `${f.ref}: ${f.statement}`).join("\n") || "(none cited)"}\n</facts>`,
     `<draft>\n${sentences.map((s, i) => `[${i}] ${s.text}${s.cites.length ? ` (cites ${s.cites.join(", ")})` : ""}`).join("\n")}\n</draft>`,
   ].join("\n\n");
-  return model.parse({ model: modelId, system: SYSTEM, user, schema: CheckerOutput, effort: "low", temperature: 0 });
+  return model.parse({ model: modelId, system: SYSTEM, user, schema: CheckerOutput, effort: "medium" });
 }

@@ -302,3 +302,13 @@ describe("checker sees cited facts", () => {
     expect((await t.call("POST", `${t.base}/drafts/${d.id}/approve`, ALICE, {})).status).toBe(200);
   });
 });
+
+describe("fact import", () => {
+  it("does not duplicate facts when the same material is imported twice", async () => {
+    const splitter = new ScriptedModel(() => ({ facts: [{ statement: "Quillnote exports to PDF.", category: "product", sourceUrl: null }, { statement: "quillnote exports to pdf", category: "product", sourceUrl: null }] }));
+    const t = makeTestApp({ model: splitter });
+    const p = (await t.call("POST", "/api/projects", ADMIN, { name: "Q" })).body;
+    expect((await t.call("POST", `/api/projects/${p.id}/facts/import`, ADMIN, { text: "x" })).body).toHaveLength(1);
+    expect((await t.call("POST", `/api/projects/${p.id}/facts/import`, ADMIN, { text: "x" })).body).toHaveLength(0);
+  });
+});
