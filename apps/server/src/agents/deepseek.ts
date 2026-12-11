@@ -1,0 +1,83 @@
+/**
+ * DeepSeek through its OpenAI-compatible Chat Completions API (https://api.deepseek.com).
+ * DeepSeek's JSON Output mode guarantees JSON but not a schema, so the reply is
+ * validated with zod and the model gets one retry with the validation error.
+ */
+import { z } from "zod";
+import { ModelCallError, type ModelClient, type ParseRequest, type ParseResult } from "./model";
+
+const BASE_URL = "https://api.deepseek.com";
+
+type ChatResponse = {
+  model: string;
+  choices: { message: { content: string | null }; finish_reason: string }[];
+  usage?: { prompt_tokens: number; completion_tokens: number };
+};
+
+export class DeepSeekModelClient implements ModelClient {
+  constructor(
+    private apiKey: string,
+    private fetchImpl: typeof fetch = fetch,
+  ) {}
+
+  async parse<T extends z.ZodType>(req: ParseRequest<T>): Promise<ParseResult<z.infer<T>>> {
+    const schema = JSON.stringify(z.toJSONSchema(req.schema));
+    const system = `${req.system}\n\nReply with one json object only, matching this JSON Schema:\n${schema}`;
+    const messages: { role: string; content: string }[] = [
+      { role: "system", content: system },
+      { role: "user", content: req.user },
+    ];
+    let inputTokens = 0;
+    let outputTokens = 0;
+    let model = req.model;
+    let lastError = "";
+    // Low effort runs without thinking; otherwise thinking stays on at the mapped effort.
+    let thinking = (req.effort ?? "medium") !== "low";
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await this.fetchImpl(`${BASE_URL}/chat/completions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${this.apiKey}` },
+        body: JSON.stringify({
+          model: req.model,
+          messages,
+          response_format: { type: "json_object" },
+          max_tokens: 16000,
+          thinking: { type: thinking ? "enabled" : "disabled" },
+          ...(thinking ? { reasoning_effort: req.effort === "high" ? "high" : "low" } : {}),
+        }),
+      });
+      if (!res.ok) throw new ModelCallError(`DeepSeek ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      const data = (await res.json()) as ChatResponse;
+      model = data.model ?? model;
+      inputTokens += data.usage?.prompt_tokens ?? 0;
+      outputTokens += data.usage?.completion_tokens ?? 0;
+      const choice = data.choices[0];
+      if (choice?.finish_reason === "length") throw new ModelCallError("model output was cut off (max_tokens)");
+      const content = choice?.message.content?.trim() ?? "";
+
+      if (!content) {
+        // JSON mode blanks invalid output; try again without thinking.
+        lastError = "empty reply";
+        thinking = false;
+        continue;
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(content);
+      } catch {
+        lastError = "reply was not valid JSON";
+        messages.push({ role: "assistant", content }, { role: "user", content: `That was not valid json. Reply again with one json object matching the schema.` });
+        continue;
+      }
+      const checked = req.schema.safeParse(parsed);
+      if (checked.success) return { output: checked.data, model, inputTokens, outputTokens };
+      lastError = z.prettifyError(checked.error);
+      messages.push(
+        { role: "assistant", content },
+        { role: "user", content: `The json did not match the schema:\n${lastError}\nReply again with one corrected json object.` },
+      );
+    }
+    throw new ModelCallError(`model output did not match the schema: ${lastError}`);
+  }
+}
