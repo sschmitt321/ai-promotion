@@ -11,3 +11,4 @@ export const LOCALE = "en-US"
 export function useI18n() {
   return { t, locale: LOCALE }
 }
+export type { MessageKey } from "./en"

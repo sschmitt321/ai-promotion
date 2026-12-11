@@ -10,6 +10,9 @@ import { FactsPage } from "@/pages/Facts"
 import { ListsPage } from "@/pages/Lists"
 import { LogsPage } from "@/pages/Logs"
 import { ProjectsPage } from "@/pages/Projects"
+import { PublishingPage } from "@/pages/Publishing"
+import { ReviewPage } from "@/pages/Review"
+import { TopicsPage } from "@/pages/Topics"
 import { SettingsPage } from "@/pages/Settings"
 import { TodoPage } from "@/pages/Todo"
 
@@ -27,6 +30,9 @@ const ICONS = {
   facts: "M4 2.5h5.5l2.5 2.5v8.5H4ZM9.5 2.5V5H12M6 8h4M6 10.5h4",
   lists: "M2.5 4h11M2.5 8h11M2.5 12h7",
   settings: "M2.5 5h5M11.5 5h2M2.5 11h2M8.5 11h5M9.5 3.25v3.5M6.5 9.25v3.5",
+  topics: "M3 3.5h10v3H3ZM3 9.5h6v3H3Z",
+  review: "M2.5 8s2-4 5.5-4 5.5 4 5.5 4-2 4-5.5 4-5.5-4-5.5-4ZM8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z",
+  publishing: "M2.5 8 13.5 3l-3 10.5L8 9Zm5.5 1L13.5 3",
   logs: "M8 4.5V8l2.5 1.5M13.5 8a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0Z",
 }
 
@@ -53,6 +59,9 @@ export function App() {
             label: project.name,
             items: [
               { label: t("nav.todo"), href: `${base}/todo`, icon: <Glyph d={ICONS.todo} /> },
+              { label: t("nav.topics"), href: `${base}/topics`, icon: <Glyph d={ICONS.topics} /> },
+              { label: t("nav.review"), href: `${base}/review`, icon: <Glyph d={ICONS.review} /> },
+              { label: t("nav.publishing"), href: `${base}/publishing`, icon: <Glyph d={ICONS.publishing} /> },
               { label: t("nav.facts"), href: `${base}/facts`, icon: <Glyph d={ICONS.facts} /> },
               { label: t("nav.lists"), href: `${base}/lists`, icon: <Glyph d={ICONS.lists} /> },
             ],
@@ -98,6 +107,11 @@ export function App() {
         {route.page === "settings" ? <SettingsPage projectId={pid} me={me.data} onChanged={projects.reload} /> : null}
         {route.page === "logs" ? <LogsPage projectId={pid} /> : null}
         {route.page === "todo" ? <TodoPage projectId={pid} /> : null}
+        {route.page === "topics" ? <TopicsPage projectId={pid} /> : null}
+        {route.page === "review" ? (
+          <ReviewPage projectId={pid} draftId={route.sub} onSelect={(id) => route.navigate(`#/p/${pid}/review${id ? `/${id}` : ""}`)} />
+        ) : null}
+        {route.page === "publishing" ? <PublishingPage project={project} /> : null}
       </div>
     )
   }

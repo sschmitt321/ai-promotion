@@ -171,9 +171,18 @@ async function writerInput(ctx: AgentContext, d: { topicId: string; channel: Cha
   };
 }
 
+/** Missing facts become tasks; the same open request is not repeated across drafts and rewrites. */
 async function recordMissingFacts(db: Db, projectId: string, draftId: string, missing: string[]) {
+  const open = await db
+    .select({ title: tasks.title })
+    .from(tasks)
+    .where(and(eq(tasks.projectId, projectId), eq(tasks.type, "missing_fact"), inArray(tasks.status, ["open", "in_progress"])));
+  const seen = new Set(open.map((r) => r.title.trim().toLowerCase()));
   for (const title of missing.slice(0, 10)) {
-    await db.insert(tasks).values({ projectId, type: "missing_fact", title, relatedId: draftId });
+    const key = title.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    await db.insert(tasks).values({ projectId, type: "missing_fact", title: title.trim(), relatedId: draftId });
   }
 }
 

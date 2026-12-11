@@ -278,3 +278,14 @@ describe("helpers", () => {
     );
   });
 });
+
+describe("missing facts", () => {
+  it("does not open the same missing-fact task twice", async () => {
+    const reply = { title: null, sentences: [S("Hello.")], missingFacts: ["Fee on Base", "fee on base "] };
+    const t = await setup(model([reply, { ...reply }]));
+    await t.call("POST", `${t.base}/topics/${t.topic.id}/decision`, ALICE, { decision: "approve" });
+    await t.call("POST", `${t.base}/topics/${t.topic.id}/drafts`, ALICE, { channel: "x", type: "short_post" });
+    await t.call("POST", `${t.base}/topics/${t.topic.id}/drafts`, ALICE, { channel: "x", type: "short_post" });
+    expect((await t.call("GET", `${t.base}/todo`, ALICE)).body.openTasks).toHaveLength(1);
+  });
+});

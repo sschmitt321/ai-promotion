@@ -27,8 +27,8 @@ export function useHashRoute() {
     window.addEventListener("hashchange", on)
     return () => window.removeEventListener("hashchange", on)
   }, [])
-  const m = hash.match(/^#\/p\/([^/]+)\/?([\w-]*)/)
-  return { hash, projectId: m?.[1] ?? null, page: m?.[2] || "todo", navigate: (h: string) => (location.hash = h) }
+  const m = hash.match(/^#\/p\/([^/]+)\/?([\w-]*)\/?([\w-]*)/)
+  return { hash, projectId: m?.[1] ?? null, page: m?.[2] || "todo", sub: m?.[3] || null, navigate: (h: string) => (location.hash = h) }
 }
 
 export function formatTime(ms: number | null | undefined, locale = "en-US") {

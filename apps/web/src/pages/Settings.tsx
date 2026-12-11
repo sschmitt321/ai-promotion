@@ -1,11 +1,13 @@
 import * as React from "react"
 
-import { Button, Card } from "@/components/gaps/primitives"
+import { Button, Card, StatusBadge, TextField } from "@/components/gaps/primitives"
+import { AsyncButton } from "@/components/ui/async-button"
+import { attempt } from "@/lib/run"
 import { LoadError, PageHeader } from "@/components/page"
 import { ProjectStatusBadge } from "@/components/status"
 import { HoldButton } from "@/components/ui/hold-button"
 import { toast } from "@/components/ui/toast-stack"
-import { api, type Me, type Member, type Project, type ProjectStatus } from "@/lib/api"
+import { api, type Connection, type Me, type Member, type Project, type ProjectStatus } from "@/lib/api"
 import { useLoad } from "@/lib/hooks"
 import { useI18n } from "@/i18n"
 
@@ -119,6 +121,78 @@ export function SettingsPage({ projectId, me, onChanged }: { projectId: string; 
           </form>
         ) : null}
       </Card>
+      <ConnectionsCard projectId={projectId} isAdmin={me.isAdmin} />
     </div>
+  )
+}
+
+const FIELD_LABEL: Record<string, string> = { apiKey: "API key", apiSecret: "API key secret", accessToken: "Access token", accessSecret: "Access token secret" }
+
+/** Channel credentials (§9.3). Write-only from the browser: the server never sends them back. */
+function ConnectionsCard({ projectId, isAdmin }: { projectId: string; isAdmin: boolean }) {
+  const { t } = useI18n()
+  const base = `/projects/${projectId}/connections`
+  const { data, error, reload } = useLoad(() => api<{ adapters: Record<string, string[]>; connections: Connection[] }>(base), [base])
+  const [values, setValues] = React.useState<Record<string, string>>({})
+  if (error) return <LoadError error={error} onRetry={reload} />
+  if (!data) return null
+  return (
+    <Card className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-semibold">{t("conn.title")}</h2>
+        <p className="text-sm text-muted-foreground">{t("conn.desc")}</p>
+      </div>
+      {Object.entries(data.adapters).map(([adapter, fields]) => {
+        const conn = data.connections.find((c) => c.adapter === adapter)
+        const filled = fields.every((f) => values[`${adapter}.${f}`]?.trim())
+        return (
+          <div key={adapter} className="flex flex-col gap-3 rounded-xl border p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-medium">{adapter === "x" ? "X" : adapter}</span>
+              <StatusBadge tone={conn?.hasCredentials ? "success" : "neutral"}>{conn?.hasCredentials ? t("conn.set") : t("conn.unset")}</StatusBadge>
+            </div>
+            {isAdmin ? (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {fields.map((f) => (
+                    <TextField
+                      key={f}
+                      label={FIELD_LABEL[f] ?? f}
+                      type="password"
+                      autoComplete="off"
+                      value={values[`${adapter}.${f}`] ?? ""}
+                      onChange={(e) => setValues((v) => ({ ...v, [`${adapter}.${f}`]: e.target.value }))}
+                    />
+                  ))}
+                </div>
+                <div className="flex justify-end gap-2">
+                  {conn?.hasCredentials ? (
+                    <AsyncButton onClick={async () => {
+                      const r = await attempt(() => api(`${base}/${adapter}/test`, { method: "POST" }), t("conn.testOk"))
+                      if (!r) throw new Error("failed")
+                    }}>
+                      {t("conn.test")}
+                    </AsyncButton>
+                  ) : null}
+                  <AsyncButton
+                    disabled={!filled}
+                    onClick={async () => {
+                      const credentials = Object.fromEntries(fields.map((f) => [f, values[`${adapter}.${f}`]!.trim()]))
+                      const r = await attempt(() => api(`${base}/${adapter}`, { method: "PUT", body: { credentials } }), t("conn.saved"))
+                      if (!r) throw new Error("failed")
+                      setValues({})
+                      reload()
+                    }}
+                  >
+                    {t("conn.save")}
+                  </AsyncButton>
+                </div>
+              </>
+            ) : null}
+          </div>
+        )
+      })}
+      <p className="text-xs text-muted-foreground">{t("conn.manualNote")}</p>
+    </Card>
   )
 }
