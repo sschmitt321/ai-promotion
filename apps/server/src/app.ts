@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { authenticate, type AppEnv } from "./auth";
 import type { Db } from "./db/client";
 import type { ModelClient } from "./agents/model";
+import { contentRoutes } from "./routes/content";
 import { factRoutes } from "./routes/facts";
 import { projectRoutes } from "./routes/projects";
 
@@ -37,6 +38,7 @@ export function createApp(deps: AppDeps) {
   });
   api.route("/projects", projectRoutes);
   api.route("/projects/:pid", factRoutes);
+  api.route("/projects/:pid", contentRoutes);
 
   app.route("/api", api);
   return app;

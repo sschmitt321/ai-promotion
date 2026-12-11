@@ -11,4 +11,6 @@ export type Env = {
   ANTHROPIC_API_KEY?: string;
   /** Default model for agents; per-project overrides live in projects.agent_config. */
   DEFAULT_MODEL?: string;
+  /** 32 random bytes, base64. Encrypts channel credentials (S-2). */
+  MASTER_KEY?: string;
 };

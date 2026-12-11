@@ -64,3 +64,13 @@ export function makeTestApp(opts: { model?: ModelClient } = {}) {
   }
   return { app, db, raw, env, call };
 }
+
+/** A model that answers each request through a handler, so writer and checker can reply differently. */
+export class ScriptedModel implements ModelClient {
+  calls: ParseRequest<z.ZodType>[] = [];
+  constructor(private handler: (req: ParseRequest<z.ZodType>) => unknown) {}
+  async parse<T extends z.ZodType>(req: ParseRequest<T>): Promise<ParseResult<z.infer<T>>> {
+    this.calls.push(req as ParseRequest<z.ZodType>);
+    return { output: req.schema.parse(this.handler(req as ParseRequest<z.ZodType>)), model: req.model, inputTokens: 1000, outputTokens: 500 };
+  }
+}
