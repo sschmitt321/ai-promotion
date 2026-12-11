@@ -20,7 +20,7 @@ function fakeFetch(replies: (string | null)[]) {
   return { impl, bodies };
 }
 
-const good = { sentences: [{ index: 0, needsFact: true, bannedRule: null, mismatch: null }] };
+const good = { sentences: [{ index: 0, needsFact: true, bannedRule: null, drift: false, driftReason: null }] };
 
 describe("DeepSeek client", () => {
   it("asks for JSON output with the schema and validates the reply", async () => {
@@ -31,8 +31,15 @@ describe("DeepSeek client", () => {
     const b = f.bodies[0]!;
     expect(b.response_format).toEqual({ type: "json_object" });
     expect(b.thinking).toEqual({ type: "disabled" });
+    expect((b as Body & { temperature?: number }).temperature).toBeUndefined();
     expect(b.messages[0]!.content).toContain("json");
     expect(b.messages[0]!.content).toContain('"bannedRule"');
+  });
+
+  it("sends temperature only without thinking", async () => {
+    const f = fakeFetch([JSON.stringify(good)]);
+    await new DeepSeekModelClient("k", f.impl).parse({ model: "deepseek-flash", system: "S", user: "U", schema: CheckerOutput, effort: "low", temperature: 0 });
+    expect((f.bodies[0] as Body & { temperature?: number }).temperature).toBe(0);
   });
 
   it("thinks at higher effort", async () => {

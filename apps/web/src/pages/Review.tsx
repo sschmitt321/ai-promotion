@@ -12,6 +12,9 @@ import { cn } from "@/lib/utils"
 import { useI18n, type MessageKey } from "@/i18n"
 
 const QUEUE = "in_review,deferred"
+/** Advice for the approver; these do not block approval (mirrors the server's WARNING_KINDS). */
+const WARNING_KINDS = ["fact_mismatch"]
+const blocking = (issues: { kind: string }[] | undefined) => (issues ?? []).filter((i) => !WARNING_KINDS.includes(i.kind))
 const ALL = "in_review,deferred,returned,scheduled,awaiting_manual,published"
 
 /**
@@ -56,7 +59,7 @@ export function ReviewPage({ projectId, draftId, onSelect }: { projectId: string
           {list.data && rows.length === 0 ? <EmptyState title={t("review.empty")} description={t("review.emptyDesc")} /> : null}
           <ul className="flex flex-col gap-1.5" aria-label={t("review.queue")}>
             {rows.map((d) => {
-              const issues = d.checks?.issues.length ?? 0
+              const issues = blocking(d.checks?.issues).length
               return (
                 <li key={d.id}>
                   <button
@@ -128,7 +131,7 @@ function DraftPanel({
 
   const reviewable = !!d && ["in_review", "deferred", "returned"].includes(d.status)
   const issues = d?.checks?.issues ?? []
-  const canApprove = reviewable && !!d?.checks && issues.length === 0
+  const canApprove = reviewable && !!d?.checks && blocking(issues).length === 0
 
   const refresh = () => {
     reload()
@@ -217,7 +220,7 @@ function DraftPanel({
             <ul className="flex flex-col gap-1 text-sm">
               {issues.map((x, i) => (
                 <li key={i} className="flex flex-wrap items-center gap-2">
-                  <StatusBadge tone="danger">{t(`review.issue.${x.kind}`)}</StatusBadge>
+                  <StatusBadge tone={WARNING_KINDS.includes(x.kind) ? "warning" : "danger"}>{t(`review.issue.${x.kind}`)}</StatusBadge>
                   {x.sentence !== undefined ? <span className="font-mono text-xs text-muted-foreground">#{x.sentence + 1}</span> : null}
                   <span>{x.message}</span>
                 </li>
@@ -253,7 +256,7 @@ function DraftPanel({
                   className={cn(
                     "flex gap-3 rounded-lg px-2 py-1.5 text-sm leading-relaxed",
                     s.para && i > 0 && "mt-3",
-                    own.length > 0 && "bg-destructive/10",
+                    blocking(own).length > 0 ? "bg-destructive/10" : own.length > 0 && "bg-chart-3/15",
                   )}
                 >
                   <span className="w-6 shrink-0 pt-0.5 text-right font-mono text-xs text-muted-foreground">{i + 1}</span>

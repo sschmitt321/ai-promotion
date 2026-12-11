@@ -37,6 +37,9 @@ export function listDrafts(db: Db, projectId: string, statuses?: string[]) {
   return db.select().from(drafts).where(where).orderBy(desc(drafts.updatedAt));
 }
 
+/** Issue kinds shown to the approver as warnings; they do not block approval. */
+export const WARNING_KINDS: string[] = ["fact_mismatch"];
+
 async function verifiedFacts(db: Db, projectId: string) {
   return db
     .select({ id: facts.id, seq: facts.seq, statement: facts.statement, sourceUrl: facts.sourceUrl })
@@ -118,8 +121,8 @@ export async function checkDraft(ctx: AgentContext, draft: DraftRow): Promise<Dr
   const issues: DraftCheck["issues"] = [
     ...(await citationIssues(ctx.db, ctx.projectId, sentences)),
     ...verdict.sentences
-      .filter((v) => v.mismatch && v.index >= 0 && v.index < sentences.length && sentences[v.index]!.factIds.length > 0)
-      .map((v) => ({ kind: "fact_mismatch" as const, sentence: v.index, message: v.mismatch! })),
+      .filter((v) => v.drift && v.index >= 0 && v.index < sentences.length && sentences[v.index]!.factIds.length > 0)
+      .map((v) => ({ kind: "fact_mismatch" as const, sentence: v.index, message: v.driftReason || "May say more than the cited facts" })),
     ...verdict.sentences
       .filter((v) => v.bannedRule && v.index >= 0 && v.index < sentences.length)
       .map((v) => ({ kind: "banned_phrase" as const, sentence: v.index, message: `Banned: ${v.bannedRule}` })),
@@ -301,7 +304,8 @@ export async function approveDraft(ctx: AgentContext, actor: string, id: string,
   // Citations can go stale between the last check and now (a fact expired); re-check them.
   await recheckCitations(ctx.db, ctx.projectId, id);
   const fresh = await getDraft(ctx.db, ctx.projectId, id);
-  const issues = fresh.checks?.issues ?? [{ kind: "channel_rule" as const, message: "Draft has not been checked" }];
+  // A model's drift verdict is advice for the approver (not yet reliable enough to block); the rest blocks.
+  const issues = (fresh.checks?.issues ?? [{ kind: "channel_rule" as const, message: "Draft has not been checked" }]).filter((i) => !WARNING_KINDS.includes(i.kind));
   if (issues.length) throw conflict(`draft has ${issues.length} open issue(s): ${issues[0]!.message}`);
 
   const project = await getProject(ctx.db, ctx.projectId);

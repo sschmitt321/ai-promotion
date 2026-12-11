@@ -9,6 +9,8 @@ export type ParseRequest<T extends z.ZodType> = {
   user: string;
   schema: T;
   effort?: "low" | "medium" | "high";
+  /** Honoured where the provider allows it (DeepSeek without thinking); ignored otherwise. */
+  temperature?: number;
 };
 
 export type ParseResult<T> = {

@@ -30,7 +30,9 @@ export function TodoPage({ projectId }: { projectId: string }) {
             {data.reviewDrafts.slice(0, 6).map((d) => (
               <Row key={d.id} onClick={() => go(`review/${d.id}`)}>
                 <span className="line-clamp-1 flex-1">{d.title || d.sentences[0]?.text}</span>
-                {d.checks?.issues.length ? <StatusBadge tone="danger">{d.checks.issues.length}</StatusBadge> : null}
+                {d.checks?.issues.some((i) => i.kind !== "fact_mismatch") ? (
+                  <StatusBadge tone="danger">{d.checks.issues.filter((i) => i.kind !== "fact_mismatch").length}</StatusBadge>
+                ) : null}
                 <DraftStatusBadge status={d.status} />
               </Row>
             ))}

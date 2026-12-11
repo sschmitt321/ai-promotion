@@ -96,7 +96,7 @@ describe("draft review", () => {
   it("flags banned phrases from the checker and over-long X posts", async () => {
     const long = "x".repeat(290);
     const m = model([{ title: null, sentences: [S("Guaranteed returns with USDC.", ["F-1"]), S(long)], missingFacts: [] }], () => ({
-      sentences: [{ index: 0, needsFact: true, bannedRule: "guaranteed returns", mismatch: null }],
+      sentences: [{ index: 0, needsFact: true, bannedRule: "guaranteed returns", drift: false, driftReason: null }],
     }));
     const t = await setup(m);
     await t.call("POST", `${t.base}/topics/${t.topic.id}/decision`, ALICE, { decision: "approve" });
@@ -291,14 +291,14 @@ describe("missing facts", () => {
 });
 
 describe("checker sees cited facts", () => {
-  it("blocks a sentence that drifts from the fact it cites", async () => {
+  it("warns about a sentence that drifts from the fact it cites, without blocking approval", async () => {
     const m = model([{ title: null, sentences: [S("You pay only 0.1% in fees.", ["F-2"])], missingFacts: [] }], (user) => ({
-      sentences: user.includes("F-2: Fees are 0.1%") && user.includes("(cites F-2)") ? [{ index: 0, needsFact: true, bannedRule: null, mismatch: "Says all fees; the fact is about one fee" }] : [],
+      sentences: user.includes("F-2: Fees are 0.1%") && user.includes("(cites F-2)") ? [{ index: 0, needsFact: true, bannedRule: null, drift: true, driftReason: "Says all fees; the fact is about one fee" }] : [],
     }));
     const t = await setup(m);
     await t.call("POST", `${t.base}/topics/${t.topic.id}/decision`, ALICE, { decision: "approve" });
     const d = (await t.call("POST", `${t.base}/topics/${t.topic.id}/drafts`, ALICE, { channel: "x", type: "short_post" })).body;
     expect(d.checks.issues).toEqual([{ kind: "fact_mismatch", sentence: 0, message: "Says all fees; the fact is about one fee" }]);
-    expect((await t.call("POST", `${t.base}/drafts/${d.id}/approve`, ALICE, {})).status).toBe(409);
+    expect((await t.call("POST", `${t.base}/drafts/${d.id}/approve`, ALICE, {})).status).toBe(200);
   });
 });

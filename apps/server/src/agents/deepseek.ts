@@ -46,6 +46,7 @@ export class DeepSeekModelClient implements ModelClient {
           max_tokens: 16000,
           thinking: { type: thinking ? "enabled" : "disabled" },
           ...(thinking ? { reasoning_effort: req.effort === "high" ? "high" : "low" } : {}),
+          ...(!thinking && req.temperature !== undefined ? { temperature: req.temperature } : {}),
         }),
       });
       if (!res.ok) throw new ModelCallError(`DeepSeek ${res.status}: ${(await res.text()).slice(0, 300)}`, { model, inputTokens, outputTokens });

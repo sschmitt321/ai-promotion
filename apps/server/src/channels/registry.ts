@@ -101,7 +101,7 @@ export const CHANNELS: Record<ChannelId, ChannelDef> = {
     mode: "manual",
     types: ["discussion", "announcement"],
     writerGuide:
-      "A Reddit discussion post that a moderator would not remove as advertising. Title: a plain, specific question or observation the community cares about, not the product pitch and not the topic title copied (no clickbait, no emoji). Body: start from a real problem or trade-off readers face, share what you found or built with the concrete facts, be honest about limits or open questions, and end by asking the community something specific. Mention the product at most twice. No marketing language. Disclose the affiliation in the last sentence.",
+      "A Reddit discussion post that a moderator would not remove as advertising. Title: a plain, specific question or observation the community cares about, not the product pitch and not the topic title copied (no clickbait, no emoji). Body: start from a problem or trade-off readers commonly face (framed as a question or general observation, never as the team's own story), share what the product does using only the facts, and end by asking the community something specific. Do not invent experiences, anecdotes, metrics or limitations; mention a limitation only if it is in the facts. Mention the product at most twice. No marketing language. Disclose the affiliation in the last sentence.",
     check(r, meta) {
       const issues: string[] = [];
       if (!r.title?.trim()) issues.push("Reddit posts need a title");
