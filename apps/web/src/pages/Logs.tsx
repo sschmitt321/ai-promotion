@@ -26,7 +26,7 @@ export function LogsPage({ projectId }: { projectId: string }) {
         loading={loading && !data}
         defaultSort={{ id: "time", direction: "desc" }}
         pageSize={50}
-        locale={locale === "zh" ? "zh-CN" : "en-US"}
+        locale={locale}
         empty={t("logs.empty")}
       />
     </div>

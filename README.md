@@ -52,12 +52,13 @@ cd apps/web
 npx shadcn@latest add @freeui/data-table   # components.json 里已注册 @freeui 命名空间
 ```
 
+界面只用英文（产品决定，取代 PRD U-7 的中英文切换），所有文案集中在 `apps/web/src/i18n/en.ts`。
+
 已安装：dashboard-shell、data-table、segmented-control、animated-tabs、async-button、hold-button、
 toast-stack、copy-button、command-palette、animated-tooltip、animated-input、text-shimmer、
 number-ticker、sparkline、stat-cards。主题变量复制自 freeui，支持浅色和深色。
 
-freeui 缺少的基础组件（普通按钮、状态徽标、多行输入、下拉、对话框、卡片、空状态）暂时放在
-`apps/web/src/components/gaps`，清单和补进 freeui 的计划见那里的 README（PRD U-2）。
+freeui 缺少的基础组件暂时放在 `apps/web/src/components/gaps`，补进 freeui 后换成安装版（PRD U-2）。
 
 ## 接口一览（M0）
 

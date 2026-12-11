@@ -125,7 +125,7 @@ export function FactsPage({ projectId }: { projectId: string }) {
           loading={loading && !data}
           defaultSort={{ id: "seq", direction: "desc" }}
           pageSize={50}
-          locale={locale === "zh" ? "zh-CN" : "en-US"}
+          locale={locale}
           empty={t("facts.emptyFiltered")}
         />
       )}

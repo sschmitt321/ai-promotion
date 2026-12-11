@@ -31,12 +31,12 @@ export function useHashRoute() {
   return { hash, projectId: m?.[1] ?? null, page: m?.[2] || "todo", navigate: (h: string) => (location.hash = h) }
 }
 
-export function formatTime(ms: number | null | undefined, locale: string) {
+export function formatTime(ms: number | null | undefined, locale = "en-US") {
   if (!ms) return "—"
-  return new Date(ms).toLocaleString(locale === "zh" ? "zh-CN" : "en-US", { dateStyle: "medium", timeStyle: "short" })
+  return new Date(ms).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })
 }
 
-export function formatDate(ms: number | null | undefined, locale: string) {
+export function formatDate(ms: number | null | undefined, locale = "en-US") {
   if (!ms) return "—"
-  return new Date(ms).toLocaleDateString(locale === "zh" ? "zh-CN" : "en-US", { dateStyle: "medium" })
+  return new Date(ms).toLocaleDateString(locale, { dateStyle: "medium" })
 }

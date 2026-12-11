@@ -218,7 +218,7 @@ export async function setListItemEnabled(db: Db, projectId: string, actor: strin
  * S-6: financial projects start with these banned phrase rules. Approvers can edit them.
  */
 export const DEFAULT_FINANCE_BANNED = [
-  "收益承诺（保证收益、稳赚、无风险回报）",
-  "合规承诺（已获牌照、完全合规，除非有已核实事实支持）",
-  "未经证实的安全性表述（绝对安全、永不被盗、零风险）",
-];
+  "Return promises (guaranteed yield, risk-free returns, can't lose)",
+  "Compliance promises (licensed, fully compliant) unless backed by a verified fact",
+  "Unproven security claims (100% safe, can never be hacked, zero risk)",
+]

@@ -31,7 +31,7 @@ const ICONS = {
 }
 
 export function App() {
-  const { t, locale, setLocale } = useI18n()
+  const { t } = useI18n()
   const route = useHashRoute()
   const me = useLoad(() => api<Me>("/me"), [])
   const projects = useLoad(() => (me.data ? api<Project[]>("/projects") : Promise.resolve([] as Project[])), [me.data])
@@ -110,7 +110,6 @@ export function App() {
         current={current}
         user={{ name: me.data.email.split("@")[0] ?? me.data.email, email: me.data.email }}
         userMenu={[
-          { label: t("common.language"), onSelect: () => setLocale(locale === "zh" ? "en" : "zh") },
           { label: t("common.theme"), onSelect: () => document.documentElement.classList.toggle("dark") },
           ...(devUser.get()
             ? [

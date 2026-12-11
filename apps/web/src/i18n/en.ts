@@ -1,6 +1,5 @@
-import type { MessageKey } from "./zh"
-
-export const en: Record<MessageKey, string> = {
+/** All UI text. The interface is English only. */
+export const en = {
   appName: "AI Promotion",
   "nav.projects": "All projects",
   "nav.workspace": "Workspace",
@@ -16,7 +15,6 @@ export const en: Record<MessageKey, string> = {
   "common.error": "Something went wrong",
   "common.retry": "Retry",
   "common.signOut": "Switch user",
-  "common.language": "中文",
   "common.theme": "Dark / light",
   "dev.title": "Local sign-in",
   "dev.desc": "Production signs in through Cloudflare Access. In local development, enter an email to act as.",
@@ -117,4 +115,6 @@ export const en: Record<MessageKey, string> = {
   "logs.detail": "Summary",
   "logs.cost": "Cost",
   "logs.empty": "Nothing logged yet",
-}
+} as const
+
+export type MessageKey = keyof typeof en
