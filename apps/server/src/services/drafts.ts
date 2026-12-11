@@ -100,8 +100,15 @@ export async function checkDraft(ctx: AgentContext, draft: DraftRow): Promise<Dr
   const project = await getProject(ctx.db, ctx.projectId);
   const channel = getChannel(draft.channel)!;
   const rules = await enabledList(ctx.db, ctx.projectId, "banned_phrase");
+  // The checker sees the cited facts' exact wording, so it can catch a sentence that drifts from them.
+  const cited = [...new Set(draft.sentences.flatMap((s) => s.factIds))];
+  const citedFacts = cited.length
+    ? await ctx.db.select({ id: facts.id, seq: facts.seq, statement: facts.statement }).from(facts).where(and(eq(facts.projectId, ctx.projectId), inArray(facts.id, cited)))
+    : [];
+  const refOf = new Map(citedFacts.map((f) => [f.id, `F-${f.seq}`]));
+  const checkerSentences = draft.sentences.map((s) => ({ text: s.text, cites: s.factIds.map((id) => refOf.get(id)).filter((r): r is string => !!r) }));
   const verdict = await runAgent(ctx, "checker", `draft.check ${draft.id}`, draft.sentences.map((s) => s.text).join(" "), async (model) => {
-    const res = await runChecker(ctx.model, model, draft.sentences.map((s) => s.text), rules);
+    const res = await runChecker(ctx.model, model, checkerSentences, citedFacts.sort((a, b) => a.seq - b.seq).map((f) => ({ ref: `F-${f.seq}`, statement: f.statement })), rules);
     return { result: res.output, outputIds: [draft.id], usedModel: res.model, inputTokens: res.inputTokens, outputTokens: res.outputTokens };
   });
   const sentences = draft.sentences.map((s, i) => {
@@ -110,6 +117,9 @@ export async function checkDraft(ctx: AgentContext, draft: DraftRow): Promise<Dr
   });
   const issues: DraftCheck["issues"] = [
     ...(await citationIssues(ctx.db, ctx.projectId, sentences)),
+    ...verdict.sentences
+      .filter((v) => v.mismatch && v.index >= 0 && v.index < sentences.length && sentences[v.index]!.factIds.length > 0)
+      .map((v) => ({ kind: "fact_mismatch" as const, sentence: v.index, message: v.mismatch! })),
     ...verdict.sentences
       .filter((v) => v.bannedRule && v.index >= 0 && v.index < sentences.length)
       .map((v) => ({ kind: "banned_phrase" as const, sentence: v.index, message: `Banned: ${v.bannedRule}` })),

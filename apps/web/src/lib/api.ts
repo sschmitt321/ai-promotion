@@ -88,7 +88,7 @@ export type Topic = {
 }
 export type DraftStatus = "generating" | "in_review" | "approved" | "scheduled" | "published" | "returned" | "deferred" | "awaiting_manual"
 export type DraftSentence = { text: string; factIds: string[]; needsFact: boolean; para?: boolean }
-export type DraftIssue = { kind: "missing_citation" | "invalid_citation" | "banned_phrase" | "channel_rule"; sentence?: number; message: string }
+export type DraftIssue = { kind: "missing_citation" | "invalid_citation" | "fact_mismatch" | "banned_phrase" | "channel_rule"; sentence?: number; message: string }
 export type Draft = {
   id: string
   topicId: string | null

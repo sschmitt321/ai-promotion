@@ -20,7 +20,7 @@ function fakeFetch(replies: (string | null)[]) {
   return { impl, bodies };
 }
 
-const good = { sentences: [{ index: 0, needsFact: true, bannedRule: null }] };
+const good = { sentences: [{ index: 0, needsFact: true, bannedRule: null, mismatch: null }] };
 
 describe("DeepSeek client", () => {
   it("asks for JSON output with the schema and validates the reply", async () => {

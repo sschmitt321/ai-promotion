@@ -204,6 +204,7 @@ export const en = {
   "review.chooseFacts": "Cited facts (F-numbers, comma separated)",
   "review.issue.missing_citation": "Missing citation",
   "review.issue.invalid_citation": "Stale citation",
+  "review.issue.fact_mismatch": "Differs from fact",
   "review.issue.banned_phrase": "Banned phrase",
   "review.issue.channel_rule": "Channel rule",
   "draft.status.generating": "Writing",
