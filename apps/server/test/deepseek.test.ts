@@ -79,3 +79,37 @@ describe("model routing", () => {
     expect(r.body.error).toMatch(/DEEPSEEK_API_KEY/);
   });
 });
+
+describe("Workers compatibility and failure accounting", () => {
+  it("calls the global fetch unbound (Workers reject fetch called as a method)", async () => {
+    const original = globalThis.fetch;
+    const client = new DeepSeekModelClient("k");
+    let thisArg: unknown = "unset";
+    globalThis.fetch = function (this: unknown) {
+      thisArg = this;
+      return Promise.resolve(new Response(JSON.stringify({ model: "m", choices: [{ message: { content: JSON.stringify(good) }, finish_reason: "stop" }] })));
+    } as typeof fetch;
+    try {
+      await client.parse({ model: "deepseek-flash", system: "S", user: "U", schema: CheckerOutput });
+    } finally {
+      globalThis.fetch = original;
+    }
+    expect(thisArg).not.toBe(client);
+  });
+
+  it("logs a failed agent run and charges the tokens it spent", async () => {
+    const failing: ModelClient = {
+      parse: async () => {
+        throw new ModelCallError("model output did not match the schema: x", { model: "deepseek-v4-pro", inputTokens: 1000, outputTokens: 0 });
+      },
+    };
+    const t = makeTestApp({ model: failing });
+    const p = (await t.call("POST", "/api/projects", ADMIN, { name: "x" })).body;
+    const r = await t.call("POST", `/api/projects/${p.id}/facts/import`, ADMIN, { text: "hello" });
+    expect(r.status).toBe(502);
+    const log = t.raw.prepare("SELECT action, input_summary, cost_usd FROM logs WHERE type='agent_run'").get() as Record<string, unknown>;
+    expect(log.action).toMatch(/failed$/);
+    expect(log.input_summary).toMatch(/did not match/);
+    expect(log.cost_usd).toBeCloseTo(0.00132);
+  });
+});

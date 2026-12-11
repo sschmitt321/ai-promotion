@@ -24,7 +24,15 @@ export interface ModelClient {
 }
 
 /** A model call failed or returned unusable output; shown to the user as a 502 with its message. */
-export class ModelCallError extends Error {}
+export class ModelCallError extends Error {
+  /** Tokens already spent before the call failed, so the budget still sees them. */
+  constructor(
+    message: string,
+    public spent?: { model: string; inputTokens: number; outputTokens: number },
+  ) {
+    super(message);
+  }
+}
 export class ModelRefusedError extends ModelCallError {}
 
 export class AnthropicModelClient implements ModelClient {

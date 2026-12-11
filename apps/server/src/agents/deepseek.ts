@@ -17,7 +17,8 @@ type ChatResponse = {
 export class DeepSeekModelClient implements ModelClient {
   constructor(
     private apiKey: string,
-    private fetchImpl: typeof fetch = fetch,
+    // Workers throw "Illegal invocation" when the global fetch is called as a method, so wrap it.
+    private fetchImpl: typeof fetch = (input, init) => fetch(input, init),
   ) {}
 
   async parse<T extends z.ZodType>(req: ParseRequest<T>): Promise<ParseResult<z.infer<T>>> {
@@ -47,13 +48,13 @@ export class DeepSeekModelClient implements ModelClient {
           ...(thinking ? { reasoning_effort: req.effort === "high" ? "high" : "low" } : {}),
         }),
       });
-      if (!res.ok) throw new ModelCallError(`DeepSeek ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      if (!res.ok) throw new ModelCallError(`DeepSeek ${res.status}: ${(await res.text()).slice(0, 300)}`, { model, inputTokens, outputTokens });
       const data = (await res.json()) as ChatResponse;
       model = data.model ?? model;
       inputTokens += data.usage?.prompt_tokens ?? 0;
       outputTokens += data.usage?.completion_tokens ?? 0;
       const choice = data.choices[0];
-      if (choice?.finish_reason === "length") throw new ModelCallError("model output was cut off (max_tokens)");
+      if (choice?.finish_reason === "length") throw new ModelCallError("model output was cut off (max_tokens)", { model, inputTokens, outputTokens });
       const content = choice?.message.content?.trim() ?? "";
 
       if (!content) {
@@ -78,6 +79,6 @@ export class DeepSeekModelClient implements ModelClient {
         { role: "user", content: `The json did not match the schema:\n${lastError}\nReply again with one corrected json object.` },
       );
     }
-    throw new ModelCallError(`model output did not match the schema: ${lastError}`);
+    throw new ModelCallError(`model output did not match the schema: ${lastError}`, { model, inputTokens, outputTokens });
   }
 }
