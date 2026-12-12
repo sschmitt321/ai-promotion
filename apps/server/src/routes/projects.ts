@@ -4,6 +4,8 @@ import { z } from "zod";
 import { requireAdmin, requireProjectAccess, type AppEnv } from "../auth";
 import { PROJECT_STATUS } from "../db/schema";
 import { budgetState } from "../services/budget";
+import { applyTemplate, TEMPLATES, templateFromProject } from "../services/templates";
+import { badRequest } from "../lib/errors";
 import { addListItem, DEFAULT_FINANCE_BANNED } from "../services/facts";
 import {
   addApprover,
@@ -24,6 +26,9 @@ const CreateProject = z.object({
   monthlyBudgetUsd: z.number().positive().nullish(),
   /** S-6: seed the default banned-phrase list for financial projects. */
   finance: z.boolean().default(false),
+  /** P-3: start from a template or copy another project's setup (no facts or credentials). */
+  template: z.string().optional(),
+  copyFrom: z.string().optional(),
 });
 
 const UpdateProject = z.object({
@@ -46,11 +51,19 @@ export const projectRoutes = new Hono<AppEnv>()
   .post("/", zValidator("json", CreateProject), async (c) => {
     const user = c.get("user");
     requireAdmin(user);
-    const { finance, ...input } = c.req.valid("json");
+    const { finance, template, copyFrom, ...input } = c.req.valid("json");
     const db = c.get("db");
+    const setup = copyFrom ? await templateFromProject(db, copyFrom) : template ? TEMPLATES.find((x) => x.id === template) : null;
+    if (template && !setup) throw badRequest("unknown template");
     const p = await createProject(db, user.email, input);
-    if (finance) for (const phrase of DEFAULT_FINANCE_BANNED) await addListItem(db, p.id, user.email, "banned_phrase", phrase);
-    return c.json(p, 201);
+    if (setup) await applyTemplate(db, p.id, user.email, setup);
+    const phrases = new Set(setup?.bannedPhrases ?? []);
+    if (finance) for (const phrase of DEFAULT_FINANCE_BANNED) if (!phrases.has(phrase)) await addListItem(db, p.id, user.email, "banned_phrase", phrase);
+    return c.json(await getProject(db, p.id), 201);
+  })
+  .get("/templates", (c) => {
+    requireAdmin(c.get("user"));
+    return c.json(TEMPLATES);
   })
   .get("/:pid", async (c) => {
     const pid = c.req.param("pid");

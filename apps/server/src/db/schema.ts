@@ -27,8 +27,8 @@ export const DRAFT_STATUS = [
 ] as const;
 export const APPROVAL_TARGET = ["topic", "draft", "fact", "report"] as const;
 export const APPROVAL_ACTION = ["approve", "approve_with_edits", "return", "reject", "verify", "invalidate", "merge"] as const;
-export const PUBLICATION_STATUS = ["scheduled", "sent", "collecting", "ended", "withdrawn", "failed"] as const;
-export const TASK_TYPE = ["foundation_fix", "missing_fact", "correction", "publish_failed", "signal_alert", "trend_topic", "source_failed", "page_changed", "check_failed"] as const;
+export const PUBLICATION_STATUS = ["scheduled", "merging", "sent", "collecting", "ended", "withdrawn", "failed"] as const;
+export const TASK_TYPE = ["foundation_fix", "missing_fact", "correction", "publish_failed", "signal_alert", "trend_topic", "source_failed", "page_changed", "check_failed", "budget"] as const;
 export const MONITOR_KIND = ["site_check", "citation_test", "channel_metrics", "third_party", "search_stats", "weekly_report"] as const;
 export const CHECK_STATUS = ["pass", "warn", "fail"] as const;
 export const TASK_STATUS = ["open", "in_progress", "done"] as const;

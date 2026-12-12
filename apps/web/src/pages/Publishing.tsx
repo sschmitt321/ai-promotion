@@ -69,7 +69,7 @@ export function PublishingPage({ project }: { project: Project }) {
                 {t("pub.open")}
               </a>
             ) : null}
-            {["scheduled", "sent", "collecting"].includes(p.status) ? (
+            {["scheduled", "merging", "sent", "collecting"].includes(p.status) ? (
               <Button size="sm" variant="ghost" onClick={() => setWithdrawing(p)}>
                 {t("pub.withdraw")}
               </Button>

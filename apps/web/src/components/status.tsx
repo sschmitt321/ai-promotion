@@ -45,6 +45,7 @@ const DRAFT_TONE: Record<DraftStatus, BadgeTone> = {
 
 const PUB_TONE: Record<PublicationStatus, BadgeTone> = {
   scheduled: "info",
+  merging: "info",
   sent: "success",
   collecting: "success",
   ended: "neutral",

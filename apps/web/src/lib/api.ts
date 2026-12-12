@@ -127,7 +127,7 @@ export type DraftDetail = Draft & {
   children: { id: string; channel: string; status: DraftStatus; title: string | null }[]
 }
 export type Channel = { id: string; label: string; mode: "auto" | "manual"; types: string[]; packHints: string[] }
-export type PublicationStatus = "scheduled" | "sent" | "collecting" | "ended" | "withdrawn" | "failed"
+export type PublicationStatus = "scheduled" | "merging" | "sent" | "collecting" | "ended" | "withdrawn" | "failed"
 export type Publication = {
   id: string
   draftId: string
@@ -154,7 +154,7 @@ export type ManualPack = {
   suggestedTime: number
   status: PublicationStatus
 }
-export type TaskType = "foundation_fix" | "missing_fact" | "correction" | "publish_failed" | "signal_alert" | "trend_topic" | "source_failed" | "page_changed" | "check_failed"
+export type TaskType = "foundation_fix" | "missing_fact" | "correction" | "publish_failed" | "signal_alert" | "trend_topic" | "source_failed" | "page_changed" | "check_failed" | "budget"
 export type Task = { id: string; type: TaskType; title: string; status: "open" | "in_progress" | "done"; owner: string | null; relatedId: string | null; createdAt: number; updatedAt: number }
 
 // ---------- M3: site health, citations, results, reports ----------
@@ -258,3 +258,15 @@ export type Signal = {
 }
 export type Evidence = { topicId: string; id: string; source: string; kind: SignalKind; summary: string; url: string | null; occurredAt: number }
 export type MixRow = { category: MixCategory; target: number; actual: number; count: number; state: "ok" | "short" | "over" }
+
+/** P-3 setup templates. */
+export type SetupTemplate = {
+  id: string
+  label: string
+  description: string
+  connections: { adapter: string; params: Record<string, string> }[]
+  contentMix: Record<MixCategory, number>
+  bannedPhrases: string[]
+  bannedTopics: string[]
+  metrics: MetricDef[]
+}

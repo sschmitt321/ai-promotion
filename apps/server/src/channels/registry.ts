@@ -146,7 +146,7 @@ export const CHANNELS: Record<ChannelId, ChannelDef> = {
     check(r) {
       return r.title?.trim() ? [] : ["Articles need a title"];
     },
-    packHints: ["Add the article to the website repository; direct commits arrive in M4."],
+    packHints: ["Add the article to the website repository. Connect the repository under Settings and approved articles open a pull request there instead."],
   },
 };
 

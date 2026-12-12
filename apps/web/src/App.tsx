@@ -17,6 +17,7 @@ import { ReviewPage } from "@/pages/Review"
 import { SignalsPage } from "@/pages/Signals"
 import { TopicsPage } from "@/pages/Topics"
 import { SettingsPage } from "@/pages/Settings"
+import { SetupPage } from "@/pages/Setup"
 import { TodoPage } from "@/pages/Todo"
 
 function Glyph({ d }: { d: string }) {
@@ -39,6 +40,7 @@ const ICONS = {
   publishing: "M2.5 8 13.5 3l-3 10.5L8 9Zm5.5 1L13.5 3",
   logs: "M8 4.5V8l2.5 1.5M13.5 8a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0Z",
   results: "M3 13V8M6.5 13V4M10 13V9.5M13.5 13V6",
+  setup: "M3 8.5 6.5 12 13 4.5",
   health: "M8 13.5s-5.5-3.2-5.5-7A3 3 0 0 1 8 4.8a3 3 0 0 1 5.5 1.7c0 3.8-5.5 7-5.5 7Z",
 }
 
@@ -64,6 +66,7 @@ export function App() {
           {
             label: project.name,
             items: [
+              ...(project.status === "draft" && me.data.isAdmin ? [{ label: t("projects.setup"), href: `${base}/setup`, icon: <Glyph d={ICONS.setup} /> }] : []),
               { label: t("nav.todo"), href: `${base}/todo`, icon: <Glyph d={ICONS.todo} /> },
               { label: t("nav.signals"), href: `${base}/signals`, icon: <Glyph d={ICONS.signals} /> },
               { label: t("nav.topics"), href: `${base}/topics`, icon: <Glyph d={ICONS.topics} /> },
@@ -124,6 +127,7 @@ export function App() {
         {route.page === "signals" ? <SignalsPage projectId={pid} /> : null}
         {route.page === "results" ? <ResultsPage projectId={pid} /> : null}
         {route.page === "health" ? <HealthPage project={project} /> : null}
+        {route.page === "setup" ? <SetupPage project={project} step={Number(route.sub) || 2} onStep={(n) => route.navigate(`#/p/${pid}/setup/${n}`)} onChanged={projects.reload} /> : null}
       </div>
     )
   }

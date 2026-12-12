@@ -9,7 +9,7 @@ import { drafts, projects, publications, tasks } from "../db/schema";
 import type { Env } from "../env";
 import { conflict, notFound } from "../lib/errors";
 import { writeApproval, writeLog } from "./audit";
-import { adapterFor } from "./connections";
+import { adapterFor, channelMode } from "./connections";
 import { recheckCitations } from "./drafts";
 
 type PubRow = typeof publications.$inferSelect;
@@ -64,7 +64,7 @@ export async function manualPack(db: Db, projectId: string, id: string) {
 /** R-4: the approver posted it and pastes the link back. */
 export async function recordManualPost(db: Db, projectId: string, actor: string, id: string, url: string) {
   const p = await getPublication(db, projectId, id);
-  if (getChannel(p.channel)?.mode !== "manual") throw conflict("this channel is published automatically");
+  if ((await channelMode(db, projectId, p.channel)) !== "manual") throw conflict("this channel is published automatically");
   if (p.status !== "scheduled") throw conflict(`publication is ${p.status}`);
   const now = Date.now();
   await db.update(publications).set({ status: "sent", sentAt: now, externalUrl: url, confirmedBy: actor, updatedAt: now }).where(eq(publications.id, id));
@@ -76,8 +76,9 @@ export async function recordManualPost(db: Db, projectId: string, actor: string,
 /** R-8: mark as withdrawn; deleting the post on X needs the approver's explicit confirmation. */
 export async function withdrawPublication(db: Db, env: Env, projectId: string, actor: string, id: string, reason: string, deleteRemote: boolean) {
   const p = await getPublication(db, projectId, id);
-  if (!["scheduled", "sent", "collecting"].includes(p.status)) throw conflict(`publication is ${p.status}`);
-  if (deleteRemote && p.externalId && getChannel(p.channel)?.mode === "auto") {
+  if (!["scheduled", "merging", "sent", "collecting"].includes(p.status)) throw conflict(`publication is ${p.status}`);
+  // An open website pull request is always closed on withdraw; deleting an X post needs the flag.
+  if ((deleteRemote || p.status === "merging") && p.externalId && (await channelMode(db, projectId, p.channel)) === "auto") {
     const adapter = await adapterFor(db, env, projectId, p.channel);
     await adapter.remove?.(p.externalId);
   }
@@ -100,7 +101,7 @@ export async function publishDue(db: Db, env: Env, now = Date.now()) {
   const results: { id: string; status: string; error?: string }[] = [];
   for (const { pub, projectStatus } of due) {
     const channel = getChannel(pub.channel);
-    if (!channel || channel.mode !== "auto") continue;
+    if (!channel || (await channelMode(db, pub.projectId, pub.channel)) !== "auto") continue;
     if (projectStatus === "trial" && !pub.confirmedBy) continue;
 
     await recheckCitations(db, pub.projectId, pub.draftId);
@@ -117,6 +118,16 @@ export async function publishDue(db: Db, env: Env, now = Date.now()) {
     try {
       const adapter = await adapterFor(db, env, pub.projectId, pub.channel);
       const out = await adapter.publish({ title: pub.title, body: pub.body });
+      if (out.pending) {
+        // Website: the pull request is open; websiteMergeDue finishes the job.
+        await db
+          .update(publications)
+          .set({ status: "merging", externalId: out.externalId, externalUrl: out.url, attempts: pub.attempts + 1, lastError: null, updatedAt: now })
+          .where(eq(publications.id, pub.id));
+        await writeLog(db, { projectId: pub.projectId, type: "agent_run", actor: "system:publisher", action: "publication.pr_opened", inputSummary: out.url, outputIds: [pub.id] });
+        results.push({ id: pub.id, status: "merging" });
+        continue;
+      }
       await db
         .update(publications)
         .set({ status: "sent", sentAt: now, externalId: out.externalId, externalUrl: out.url, attempts: pub.attempts + 1, lastError: null, updatedAt: now })
@@ -149,4 +160,40 @@ export async function retryPublication(db: Db, projectId: string, actor: string,
   await db.update(publications).set({ status: "scheduled", attempts: 0, scheduledAt: Date.now(), updatedAt: Date.now() }).where(eq(publications.id, id));
   await writeLog(db, { projectId, type: "admin_action", actor, action: "publication.retry_manual", outputIds: [id] });
   return getPublication(db, projectId, id);
+}
+
+/**
+ * Website pull requests (M4): checks each open PR. Merged → sent with the article's public
+ * URL. A failed check or a PR closed by hand → failed, with a task for the admin. Merging
+ * itself only happens after every check passed (mergeMode "auto"); the repo's branch
+ * protection still applies.
+ */
+export async function websiteMergeDue(db: Db, env: Env, now = Date.now()) {
+  const open = await db.select().from(publications).where(eq(publications.status, "merging"));
+  const results: { id: string; state: string; reason?: string }[] = [];
+  for (const pub of open) {
+    if (!pub.externalId) continue;
+    try {
+      const adapter = await adapterFor(db, env, pub.projectId, pub.channel);
+      if (!adapter.checkMerge) continue;
+      const r = await adapter.checkMerge(pub.externalId);
+      if (r.state === "merged") {
+        await db.update(publications).set({ status: "sent", sentAt: now, externalUrl: r.url, updatedAt: now }).where(eq(publications.id, pub.id));
+        await db.update(drafts).set({ status: "published", updatedAt: now }).where(eq(drafts.id, pub.draftId));
+        await writeLog(db, { projectId: pub.projectId, type: "agent_run", actor: "system:publisher", action: "publication.sent", inputSummary: r.url, outputIds: [pub.id] });
+      } else if (r.state === "failed") {
+        await db.update(publications).set({ status: "failed", lastError: r.reason, updatedAt: now }).where(eq(publications.id, pub.id));
+        await db.insert(tasks).values({ projectId: pub.projectId, type: "publish_failed", title: `Website pull request did not merge: ${r.reason}`, relatedId: pub.id });
+        await writeLog(db, { projectId: pub.projectId, type: "agent_run", actor: "system:publisher", action: "publication.failed", inputSummary: r.reason, outputIds: [pub.id] });
+      } else if (pub.lastError !== r.reason) {
+        await db.update(publications).set({ lastError: r.reason, updatedAt: now }).where(eq(publications.id, pub.id));
+      }
+      results.push({ id: pub.id, state: r.state, reason: "reason" in r ? r.reason : undefined });
+    } catch (e) {
+      // Network or token trouble: keep the PR open and try again next run.
+      await db.update(publications).set({ lastError: (e as Error).message.slice(0, 500), updatedAt: now }).where(eq(publications.id, pub.id));
+      results.push({ id: pub.id, state: "error", reason: (e as Error).message });
+    }
+  }
+  return results;
 }
