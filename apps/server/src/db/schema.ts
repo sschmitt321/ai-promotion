@@ -16,7 +16,11 @@ export const MEMBER_ROLE = ["admin", "approver"] as const;
 export const FACT_STATUS = ["pending", "verified", "expired"] as const; // 待确认 已核实 已失效
 export const LIST_ITEM_TYPE = ["keyword", "question", "banned_phrase", "banned_topic"] as const;
 export const TOPIC_SOURCE = ["internal", "user_need", "external_trend", "performance"] as const;
-export const TOPIC_STATUS = ["candidate", "approved", "writing", "done", "rejected", "expired"] as const;
+export const TOPIC_STATUS = ["candidate", "approved", "writing", "done", "rejected", "expired", "merged"] as const;
+/** Content-mix buckets (T-4). */
+export const MIX_CATEGORY = ["product", "tutorial", "proof", "trend"] as const;
+export const SIGNAL_KIND = ["release", "product_change", "metric", "discussion", "search", "support"] as const;
+export const SIGNAL_STATUS = ["new", "used", "skipped", "alerted"] as const;
 export const DRAFT_TYPE = ["article", "short_post", "discussion", "announcement", "changelog", "reply"] as const;
 export const DRAFT_STATUS = [
   "generating", "in_review", "approved", "scheduled", "published", "returned", "deferred", "awaiting_manual",
@@ -24,7 +28,7 @@ export const DRAFT_STATUS = [
 export const APPROVAL_TARGET = ["topic", "draft", "fact"] as const;
 export const APPROVAL_ACTION = ["approve", "approve_with_edits", "return", "reject", "verify", "invalidate", "merge"] as const;
 export const PUBLICATION_STATUS = ["scheduled", "sent", "collecting", "ended", "withdrawn", "failed"] as const;
-export const TASK_TYPE = ["foundation_fix", "missing_fact", "correction", "publish_failed"] as const;
+export const TASK_TYPE = ["foundation_fix", "missing_fact", "correction", "publish_failed", "signal_alert", "trend_topic", "source_failed"] as const;
 export const TASK_STATUS = ["open", "in_progress", "done"] as const;
 export const USAGE_CATEGORY = ["model", "channel_api"] as const;
 export const LOG_TYPE = ["agent_run", "admin_action"] as const;
@@ -44,6 +48,10 @@ export const projects = sqliteTable("projects", {
   monthlyBudgetUsd: real("monthly_budget_usd"),
   /** Per-agent model and prompt overrides. */
   agentConfig: text("agent_config", { mode: "json" }).$type<Record<string, { model?: string; prompt?: string }>>(),
+  /** T-3 score weights, e.g. {"relevance":0.35,"demand":0.3,"timeliness":0.15,"coverage":0.2}. */
+  scoreWeights: text("score_weights", { mode: "json" }).$type<Record<string, number>>(),
+  /** When the planner last ran for this project (daily, T-7 trends run sooner). */
+  lastPlannedAt: integer("last_planned_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -72,6 +80,13 @@ export const connections = sqliteTable("connections", {
   encryptedCredentials: text("encrypted_credentials"),
   enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
   lastSuccessAt: integer("last_success_at"),
+  /** Input sources: when they last ran, where they left off, and why the last run failed. */
+  lastRunAt: integer("last_run_at"),
+  cursor: text("cursor", { mode: "json" }).$type<Record<string, unknown>>(),
+  lastError: text("last_error"),
+  failures: integer("failures").notNull().default(0),
+  /** Do not run before this time (rate-limit backoff). */
+  retryAfter: integer("retry_after"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -123,6 +138,12 @@ export const signals = sqliteTable(
     summary: text("summary").notNull(),
     url: text("url"),
     dedupeKey: text("dedupe_key").notNull(),
+    kind: text("kind", { enum: SIGNAL_KIND }).notNull().default("discussion"),
+    /** Raw detail from the source. Untrusted: agents treat it as data only (S-4). */
+    detail: text("detail"),
+    status: text("status", { enum: SIGNAL_STATUS }).notNull().default("new"),
+    /** T-8: the off-limits topic this signal touches, if any. */
+    bannedTopic: text("banned_topic"),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("signals_project_dedupe").on(t.projectId, t.dedupeKey)],
@@ -141,6 +162,12 @@ export const topics = sqliteTable(
     targetMetric: text("target_metric"),
     evidenceUrls: text("evidence_urls", { mode: "json" }).$type<string[]>(),
     score: real("score"),
+    /** T-3 parts, each 0–1. */
+    scoreParts: text("score_parts", { mode: "json" }).$type<{ relevance: number; demand: number; timeliness: number; coverage: number }>(),
+    mixCategory: text("mix_category", { enum: MIX_CATEGORY }),
+    /** T-2/T-6: verified facts that cover the topic, and what is still missing. */
+    factCoverage: text("fact_coverage", { mode: "json" }).$type<{ factIds: string[]; missing: string[] }>(),
+    mergedInto: text("merged_into"),
     status: text("status", { enum: TOPIC_STATUS }).notNull().default("candidate"),
     expiresAt: integer("expires_at"),
     createdBy: text("created_by").notNull(),

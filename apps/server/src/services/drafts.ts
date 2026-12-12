@@ -185,7 +185,7 @@ async function writerInput(ctx: AgentContext, d: { topicId: string; channel: Cha
 }
 
 /** Missing facts become tasks; the same open request is not repeated across drafts and rewrites. */
-async function recordMissingFacts(db: Db, projectId: string, draftId: string, missing: string[]) {
+export async function recordMissingFacts(db: Db, projectId: string, draftId: string, missing: string[]) {
   const open = await db
     .select({ title: tasks.title })
     .from(tasks)

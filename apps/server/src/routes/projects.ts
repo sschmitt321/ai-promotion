@@ -32,7 +32,8 @@ const UpdateProject = z.object({
   timezone: z.string().optional(),
   contentLanguage: z.string().optional(),
   monthlyBudgetUsd: z.number().positive().nullish(),
-  contentMix: z.record(z.string(), z.number().min(0).max(1)).optional(),
+  contentMix: z.object({ product: z.number().min(0).max(1), tutorial: z.number().min(0).max(1), proof: z.number().min(0).max(1), trend: z.number().min(0).max(1) }).optional(),
+  scoreWeights: z.object({ relevance: z.number().min(0), demand: z.number().min(0), timeliness: z.number().min(0), coverage: z.number().min(0) }).optional(),
   agentConfig: z.record(z.string(), z.object({ model: z.string().optional(), prompt: z.string().optional() })).optional(),
 });
 

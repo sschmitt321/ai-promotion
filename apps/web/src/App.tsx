@@ -12,6 +12,7 @@ import { LogsPage } from "@/pages/Logs"
 import { ProjectsPage } from "@/pages/Projects"
 import { PublishingPage } from "@/pages/Publishing"
 import { ReviewPage } from "@/pages/Review"
+import { SignalsPage } from "@/pages/Signals"
 import { TopicsPage } from "@/pages/Topics"
 import { SettingsPage } from "@/pages/Settings"
 import { TodoPage } from "@/pages/Todo"
@@ -32,6 +33,7 @@ const ICONS = {
   settings: "M2.5 5h5M11.5 5h2M2.5 11h2M8.5 11h5M9.5 3.25v3.5M6.5 9.25v3.5",
   topics: "M3 3.5h10v3H3ZM3 9.5h6v3H3Z",
   review: "M2.5 8s2-4 5.5-4 5.5 4 5.5 4-2 4-5.5 4-5.5-4-5.5-4ZM8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z",
+  signals: "M2 8h2.5l1.5-4 3 8 1.5-4H14",
   publishing: "M2.5 8 13.5 3l-3 10.5L8 9Zm5.5 1L13.5 3",
   logs: "M8 4.5V8l2.5 1.5M13.5 8a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0Z",
 }
@@ -59,6 +61,7 @@ export function App() {
             label: project.name,
             items: [
               { label: t("nav.todo"), href: `${base}/todo`, icon: <Glyph d={ICONS.todo} /> },
+              { label: t("nav.signals"), href: `${base}/signals`, icon: <Glyph d={ICONS.signals} /> },
               { label: t("nav.topics"), href: `${base}/topics`, icon: <Glyph d={ICONS.topics} /> },
               { label: t("nav.review"), href: `${base}/review`, icon: <Glyph d={ICONS.review} /> },
               { label: t("nav.publishing"), href: `${base}/publishing`, icon: <Glyph d={ICONS.publishing} /> },
@@ -112,6 +115,7 @@ export function App() {
           <ReviewPage projectId={pid} draftId={route.sub} onSelect={(id) => route.navigate(`#/p/${pid}/review${id ? `/${id}` : ""}`)} />
         ) : null}
         {route.page === "publishing" ? <PublishingPage project={project} /> : null}
+        {route.page === "signals" ? <SignalsPage projectId={pid} /> : null}
       </div>
     )
   }

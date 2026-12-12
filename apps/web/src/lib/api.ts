@@ -12,6 +12,9 @@ export type Project = {
   contentLanguage: string
   status: ProjectStatus
   monthlyBudgetUsd: number | null
+  contentMix: Record<MixCategory, number> | null
+  scoreWeights: ScoreParts | null
+  lastPlannedAt: number | null
   createdAt: number
   budget?: { spent: number; limit: number | null; ratio: number; warn: boolean; exhausted: boolean }
 }
@@ -72,7 +75,9 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   return data as T
 }
 
-export type TopicStatus = "candidate" | "approved" | "writing" | "done" | "rejected" | "expired"
+export type TopicStatus = "candidate" | "approved" | "writing" | "done" | "rejected" | "expired" | "merged"
+export type MixCategory = "product" | "tutorial" | "proof" | "trend"
+export type ScoreParts = { relevance: number; demand: number; timeliness: number; coverage: number }
 export type Topic = {
   id: string
   title: string
@@ -82,6 +87,11 @@ export type Topic = {
   targetMetric: string | null
   evidenceUrls: string[] | null
   score: number | null
+  scoreParts: ScoreParts | null
+  mixCategory: MixCategory | null
+  factCoverage: { factIds: string[]; missing: string[] } | null
+  expiresAt: number | null
+  mergedInto: string | null
   status: TopicStatus
   createdBy: string
   createdAt: number
@@ -139,6 +149,41 @@ export type ManualPack = {
   suggestedTime: number
   status: PublicationStatus
 }
-export type Task = { id: string; type: "foundation_fix" | "missing_fact" | "correction" | "publish_failed"; title: string; status: string; relatedId: string | null; createdAt: number }
+export type Task = { id: string; type: "foundation_fix" | "missing_fact" | "correction" | "publish_failed" | "signal_alert" | "trend_topic" | "source_failed"; title: string; status: string; relatedId: string | null; createdAt: number }
 export type Todo = { pendingFacts: Fact[]; candidateTopics: Topic[]; reviewDrafts: Draft[]; openTasks: Task[]; manualPosts: Draft[] }
-export type Connection = { id: string; adapter: string; enabled: boolean; hasCredentials: boolean; updatedAt: number }
+export type Connection = {
+  id: string
+  adapter: string
+  enabled: boolean
+  hasCredentials: boolean
+  params: Record<string, string> | null
+  lastRunAt: number | null
+  lastSuccessAt: number | null
+  lastError: string | null
+  failures: number
+  retryAfter: number | null
+  updatedAt: number
+}
+export type SourceDef = {
+  id: string
+  label: string
+  everyMs: number
+  description: string
+  params: { key: string; label: string; required?: boolean; hint?: string }[]
+  credentials: { fields: string[]; optional: boolean }
+}
+export type SignalKind = "release" | "product_change" | "metric" | "discussion" | "search" | "support"
+export type SignalStatus = "new" | "used" | "skipped" | "alerted"
+export type Signal = {
+  id: string
+  source: string
+  kind: SignalKind
+  occurredAt: number
+  summary: string
+  url: string | null
+  detail: string | null
+  status: SignalStatus
+  bannedTopic: string | null
+}
+export type Evidence = { topicId: string; id: string; source: string; kind: SignalKind; summary: string; url: string | null; occurredAt: number }
+export type MixRow = { category: MixCategory; target: number; actual: number; count: number; state: "ok" | "short" | "over" }

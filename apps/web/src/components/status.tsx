@@ -29,6 +29,7 @@ const TOPIC_TONE: Record<TopicStatus, BadgeTone> = {
   done: "success",
   rejected: "neutral",
   expired: "neutral",
+  merged: "neutral",
 }
 
 const DRAFT_TONE: Record<DraftStatus, BadgeTone> = {

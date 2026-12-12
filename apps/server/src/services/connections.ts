@@ -6,6 +6,7 @@ import { connections } from "../db/schema";
 import type { Env } from "../env";
 import { decryptJson, encryptJson } from "../lib/crypto";
 import { badRequest, conflict, notFound } from "../lib/errors";
+import { getSource } from "../sources/registry";
 import { writeLog } from "./audit";
 import { getProject } from "./projects";
 
@@ -28,12 +29,18 @@ export async function upsertConnection(
   adapter: string,
   input: { params?: Record<string, unknown>; credentials?: Record<string, string>; enabled?: boolean },
 ) {
-  const fields = ADAPTER_FIELDS[adapter];
+  const source = getSource(adapter);
+  const fields = ADAPTER_FIELDS[adapter] ?? source?.credentials.fields;
   if (!fields) throw badRequest(`unknown adapter ${adapter}`);
+  if (source && input.params) {
+    // Sources take only the parameters they declare, as strings.
+    const known = new Set(source.params.map((p) => p.key));
+    input = { ...input, params: Object.fromEntries(Object.entries(input.params).filter(([k]) => known.has(k)).map(([k, v]) => [k, String(v ?? "").trim()])) };
+  }
   const p = await getProject(db, projectId);
   if (p.status === "archived") throw conflict("archived projects are read-only");
   let encrypted: string | undefined;
-  if (input.credentials) {
+  if (input.credentials && fields.length) {
     const missing = fields.filter((f) => !input.credentials![f]);
     if (missing.length) throw badRequest(`missing ${missing.join(", ")}`);
     if (!env.MASTER_KEY) throw badRequest("MASTER_KEY is not configured");
@@ -46,7 +53,9 @@ export async function upsertConnection(
     ...(encrypted ? { encryptedCredentials: encrypted } : {}),
     updatedAt: Date.now(),
   };
-  if (existing) await db.update(connections).set(values).where(eq(connections.id, existing.id));
+  // New settings deserve a fresh run: clear the schedule and any backoff.
+  const reset = source ? { lastRunAt: null, retryAfter: null, failures: 0, lastError: null } : {};
+  if (existing) await db.update(connections).set({ ...values, ...reset }).where(eq(connections.id, existing.id));
   else await db.insert(connections).values({ projectId, adapter, ...values });
   // P-11: credential changes are logged, never their values.
   await writeLog(db, {
