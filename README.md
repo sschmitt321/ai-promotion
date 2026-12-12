@@ -8,8 +8,9 @@
 | 阶段 | 内容 | 状态 |
 | --- | --- | --- |
 | M0 基础 | 数据库与权限、登录、项目与成员、事实库 | 接口和界面完成 |
-| M1 主线 | 写稿 agent、草稿与审批、X 自动发布、Reddit/HN 发布包 | 完成（待合并） |
-| M2–M4 | 采集与选题、监测与周报、新建向导与多项目 | 未开始 |
+| M1 主线 | 写稿 agent、草稿与审批、X 自动发布、Reddit/HN 发布包 | 完成 |
+| M2 信号 | 输入源采集、规划 agent、选题池打分与内容配比 | 完成（待合并） |
+| M3–M4 | 监测与周报、新建向导与多项目 | 未开始 |
 
 ## 技术栈（PRD §11.1）
 
@@ -77,6 +78,21 @@ freeui 缺少的基础组件暂时放在 `apps/web/src/components/gaps`，补进
 | POST | `/api/projects/:pid/facts/:id/verify` · `/invalidate` | 本项目成员 | 确认、作废 |
 | GET/POST/PATCH | `/api/projects/:pid/lists` | 本项目成员 | 关键词、问题、禁用说法、禁区主题 |
 | GET | `/api/projects/:pid/logs` | 本项目成员 | 操作日志 |
+
+## 输入源（M2）
+
+在 设置 → Input sources 里为每个项目配置。项目处于 trial 或 running 时，定时任务每 5 分钟检查一次哪些源到期。失败会在 15 分钟后重试，连续失败 3 次在 Today 里开一条待办；限流时按对方的 retry-after 等待。
+
+| 源 | 频率 | 需要什么 |
+| --- | --- | --- |
+| GitHub | 每小时（也可用 webhook 实时） | 仓库 `owner/name`；私有仓库要 token。webhook 地址：`https://<域名>/api/hooks/github/<项目 id>`，内容类型 JSON，事件选 Releases 和 Pull requests，密钥填到设置里的 webhook secret |
+| Notion | 每天 | integration token，并把页面分享给这个 integration。第一次只记基线，之后新增的行变成待确认事实 |
+| DefiLlama | 每天 | 协议 slug；可选 TVL 或 dexs/fees/derivatives 的 24 小时量 |
+| Google Search Console | 每周 | 服务账号 JSON。要先在 Search Console 里把服务账号邮箱加为该站点的用户 |
+| Hacker News | 每 6 小时 | 不需要凭证，用项目关键词搜索 |
+| 客服日志 | 手动 | 在 Signals 页粘贴。导入前去掉钱包地址、交易哈希、邮箱、电话和用户名，agent 只保留出现 2 次以上的问题 |
+
+规划 agent 每天跑一次；有新讨论信号时最快 30 分钟后再跑。命中禁区主题的信号不进选题，只提醒审批人。热点选题当天过期。
 
 ## 安全约定
 

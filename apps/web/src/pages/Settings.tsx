@@ -1,14 +1,14 @@
 import * as React from "react"
 
-import { Button, Card, StatusBadge, TextField } from "@/components/gaps/primitives"
+import { Button, Card, StatusBadge, TextArea, TextField } from "@/components/gaps/primitives"
 import { AsyncButton } from "@/components/ui/async-button"
 import { attempt } from "@/lib/run"
 import { LoadError, PageHeader } from "@/components/page"
 import { ProjectStatusBadge } from "@/components/status"
 import { HoldButton } from "@/components/ui/hold-button"
 import { toast } from "@/components/ui/toast-stack"
-import { api, type Connection, type Me, type Member, type Project, type ProjectStatus } from "@/lib/api"
-import { useLoad } from "@/lib/hooks"
+import { api, type Connection, type Me, type Member, type MixCategory, type ScoreParts, type SourceDef, type Project, type ProjectStatus } from "@/lib/api"
+import { formatTime, useLoad } from "@/lib/hooks"
 import { useI18n } from "@/i18n"
 
 const NEXT: Record<ProjectStatus, ProjectStatus[]> = {
@@ -122,6 +122,8 @@ export function SettingsPage({ projectId, me, onChanged }: { projectId: string; 
         ) : null}
       </Card>
       <ConnectionsCard projectId={projectId} isAdmin={me.isAdmin} />
+      <SourcesCard projectId={projectId} isAdmin={me.isAdmin} />
+      {p ? <WeightsCard project={p} isAdmin={me.isAdmin} onSaved={() => project.reload()} /> : null}
     </div>
   )
 }
@@ -193,6 +195,193 @@ function ConnectionsCard({ projectId, isAdmin }: { projectId: string; isAdmin: b
         )
       })}
       <p className="text-xs text-muted-foreground">{t("conn.manualNote")}</p>
+    </Card>
+  )
+}
+
+const every = (ms: number) => (ms >= 7 * 86400_000 ? "week" : ms >= 86400_000 ? "day" : ms >= 3600_000 ? `${Math.round(ms / 3600_000)} h` : `${Math.round(ms / 60_000)} min`)
+const FIELD: Record<string, string> = { token: "Token", serviceAccountJson: "Service account key (JSON)" }
+
+/** §9.1/§9.3: one card per input source with its parameters, credentials, run-now and last result. */
+function SourcesCard({ projectId, isAdmin }: { projectId: string; isAdmin: boolean }) {
+  const { t } = useI18n()
+  const base = `/projects/${projectId}`
+  const defs = useLoad(() => api<SourceDef[]>(`${base}/sources`), [base])
+  const conns = useLoad(() => api<{ connections: Connection[] }>(`${base}/connections`), [base])
+  if (defs.error) return <LoadError error={defs.error} onRetry={defs.reload} />
+  if (!defs.data || !conns.data) return null
+  return (
+    <Card className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-semibold">{t("sources.title")}</h2>
+        <p className="text-sm text-muted-foreground">{t("sources.desc")}</p>
+      </div>
+      {defs.data.map((d) => (
+        <SourceRow key={d.id} projectId={projectId} def={d} conn={conns.data!.connections.find((c) => c.adapter === d.id)} isAdmin={isAdmin} onChanged={conns.reload} />
+      ))}
+    </Card>
+  )
+}
+
+function SourceRow({ projectId, def, conn, isAdmin, onChanged }: { projectId: string; def: SourceDef; conn?: Connection; isAdmin: boolean; onChanged: () => void }) {
+  const { t } = useI18n()
+  const [open, setOpen] = React.useState(false)
+  const [params, setParams] = React.useState<Record<string, string>>(() => ({ ...(conn?.params ?? {}) }))
+  const [creds, setCreds] = React.useState<Record<string, string>>({})
+  const [enabled, setEnabled] = React.useState(conn?.enabled ?? true)
+  React.useEffect(() => {
+    setParams({ ...(conn?.params ?? {}) })
+    setEnabled(conn?.enabled ?? true)
+  }, [conn?.updatedAt]) // eslint-disable-line react-hooks/exhaustive-deps
+  const credsFilled = def.credentials.fields.every((f) => creds[f]?.trim())
+  const credsTouched = def.credentials.fields.some((f) => creds[f]?.trim())
+  const hook = def.id === "github" ? `${location.origin}/api/hooks/github/${projectId}` : null
+  const tone = !conn ? "neutral" : conn.lastError ? "danger" : conn.lastSuccessAt ? "success" : "neutral"
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <span className="font-medium">
+            {def.label} <span className="text-xs font-normal text-muted-foreground">· {t("sources.every", { n: every(def.everyMs) })}</span>
+          </span>
+          <span className="text-xs text-muted-foreground">{def.description}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <StatusBadge tone={tone}>
+            {!conn ? t("sources.notSetUp") : !conn.enabled ? t("lists.disabled") : conn.lastSuccessAt ? t("sources.lastOk", { time: formatTime(conn.lastSuccessAt) }) : t("sources.never")}
+          </StatusBadge>
+          {isAdmin ? (
+            <Button size="sm" variant="ghost" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+              {open ? t("common.cancel") : t("facts.edit")}
+            </Button>
+          ) : null}
+          {conn ? (
+            <AsyncButton
+              onClick={async () => {
+                const r = await attempt(() => api<{ ok: boolean; read?: number; stored?: number; error?: string }>(`/projects/${projectId}/sources/${def.id}/run`, { method: "POST" }))
+                onChanged()
+                if (!r || !r.ok) throw new Error(r?.error ?? "failed")
+                toast(t("sources.ran", { read: r.read ?? 0, stored: r.stored ?? 0 }), { type: "success" })
+              }}
+            >
+              {t("sources.run")}
+            </AsyncButton>
+          ) : null}
+        </div>
+      </div>
+      {conn?.lastError ? <p className="text-xs text-destructive">{t("sources.error", { msg: conn.lastError })}</p> : null}
+      {open && isAdmin ? (
+        <div className="flex flex-col gap-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+            {t("sources.enabled")}
+          </label>
+          {def.params.length ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {def.params.map((p) => (
+                <TextField
+                  key={p.key}
+                  label={`${p.label}${p.required ? "" : ` (${t("sources.credsOptional")})`}`}
+                  hint={p.hint}
+                  value={params[p.key] ?? ""}
+                  onChange={(e) => setParams((v) => ({ ...v, [p.key]: e.target.value }))}
+                />
+              ))}
+            </div>
+          ) : null}
+          {def.credentials.fields.length ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {def.credentials.fields.map((f) =>
+                f === "serviceAccountJson" ? (
+                  <TextArea
+                    key={f}
+                    label={`${FIELD[f] ?? f}${def.credentials.optional ? ` (${t("sources.credsOptional")})` : ""}`}
+                    hint={conn?.hasCredentials ? t("sources.credsSet") : undefined}
+                    value={creds[f] ?? ""}
+                    onChange={(e) => setCreds((v) => ({ ...v, [f]: e.target.value }))}
+                    className="font-mono text-xs sm:col-span-2"
+                  />
+                ) : (
+                  <TextField
+                    key={f}
+                    type="password"
+                    autoComplete="off"
+                    label={`${FIELD[f] ?? f}${def.credentials.optional ? ` (${t("sources.credsOptional")})` : ""}`}
+                    hint={conn?.hasCredentials ? t("sources.credsSet") : undefined}
+                    value={creds[f] ?? ""}
+                    onChange={(e) => setCreds((v) => ({ ...v, [f]: e.target.value }))}
+                  />
+                ),
+              )}
+            </div>
+          ) : null}
+          {hook ? <p className="text-xs break-all text-muted-foreground">{t("sources.webhook", { url: hook })}</p> : null}
+          <div className="flex justify-end">
+            <AsyncButton
+              disabled={credsTouched && !credsFilled}
+              onClick={async () => {
+                const body = { params, enabled, ...(credsFilled ? { credentials: creds } : {}) }
+                const r = await attempt(() => api(`/projects/${projectId}/connections/${def.id}`, { method: "PUT", body }), t("sources.saved"))
+                if (!r) throw new Error("failed")
+                setCreds({})
+                setOpen(false)
+                onChanged()
+              }}
+            >
+              {t("sources.save")}
+            </AsyncButton>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+const MIX: MixCategory[] = ["product", "tutorial", "proof", "trend"]
+const PARTS: (keyof ScoreParts)[] = ["relevance", "demand", "timeliness", "coverage"]
+const DEFAULT_MIX: Record<MixCategory, number> = { product: 0.4, tutorial: 0.3, proof: 0.2, trend: 0.1 }
+const DEFAULT_WEIGHTS: ScoreParts = { relevance: 0.35, demand: 0.3, timeliness: 0.15, coverage: 0.2 }
+
+/** T-3 weights and T-4 content mix, in percent. */
+function WeightsCard({ project, isAdmin, onSaved }: { project: Project; isAdmin: boolean; onSaved: () => void }) {
+  const { t } = useI18n()
+  const toPct = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(Math.round(v * 100))]))
+  const [mix, setMix] = React.useState(() => toPct({ ...DEFAULT_MIX, ...(project.contentMix ?? {}) }))
+  const [weights, setWeights] = React.useState(() => toPct({ ...DEFAULT_WEIGHTS, ...(project.scoreWeights ?? {}) }))
+  const mixTotal = MIX.reduce((s, k) => s + (Number(mix[k]) || 0), 0)
+  const num = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.max(0, Number(v) || 0) / 100]))
+  return (
+    <Card className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-semibold">{t("weights.title")}</h2>
+        <p className="text-sm text-muted-foreground">{t("weights.desc")}</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-4">
+        {PARTS.map((k) => (
+          <TextField key={k} label={`${t(`weights.${k}`)} %`} type="number" min={0} max={100} disabled={!isAdmin} value={weights[k] ?? ""} onChange={(e) => setWeights((w) => ({ ...w, [k]: e.target.value }))} />
+        ))}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-4">
+        {MIX.map((k) => (
+          <TextField key={k} label={`${t(`mix.${k}`)} %`} type="number" min={0} max={100} disabled={!isAdmin} value={mix[k] ?? ""} onChange={(e) => setMix((m) => ({ ...m, [k]: e.target.value }))} />
+        ))}
+      </div>
+      {isAdmin ? (
+        <div className="flex items-center justify-between gap-2">
+          <span className={`text-xs ${mixTotal === 100 ? "text-muted-foreground" : "text-destructive"}`}>Mix total {mixTotal}%</span>
+          <AsyncButton
+            disabled={mixTotal !== 100}
+            onClick={async () => {
+              const r = await attempt(() => api(`/projects/${project.id}`, { method: "PATCH", body: { contentMix: num(mix), scoreWeights: num(weights) } }))
+              if (!r) throw new Error("failed")
+              await attempt(() => api(`/projects/${project.id}/topics/rescore`, { method: "POST" }), t("weights.saved"))
+              onSaved()
+            }}
+          >
+            {t("common.save")}
+          </AsyncButton>
+        </div>
+      ) : null}
     </Card>
   )
 }
