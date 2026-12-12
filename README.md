@@ -8,7 +8,7 @@
 | 阶段 | 内容 | 状态 |
 | --- | --- | --- |
 | M0 基础 | 数据库与权限、登录、项目与成员、事实库 | 接口和界面完成 |
-| M1 主线 | 写稿 agent、草稿与审批、X 自动发布、Reddit/HN 发布包 | 未开始 |
+| M1 主线 | 写稿 agent、草稿与审批、X 自动发布、Reddit/HN 发布包 | 后端完成，界面进行中 |
 | M2–M4 | 采集与选题、监测与周报、新建向导与多项目 | 未开始 |
 
 ## 技术栈（PRD §11.1）
@@ -42,6 +42,8 @@ curl -H 'x-dev-user: admin@example.com' -H 'content-type: application/json' \
 ```
 
 需要调用模型的接口（事实批量导入）要在 `apps/server/.dev.vars` 里写 `ANTHROPIC_API_KEY=...`。
+
+保存渠道凭证（X）还需要 `MASTER_KEY`：32 字节随机数的 base64，例如 `openssl rand -base64 32`。生产环境用 `wrangler secret put MASTER_KEY`。非 production 环境的发布一律是 dry run，只记录不发送。
 
 ## 界面与 freeui
 

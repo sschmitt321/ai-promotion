@@ -24,7 +24,7 @@ export const DRAFT_STATUS = [
 export const APPROVAL_TARGET = ["topic", "draft", "fact"] as const;
 export const APPROVAL_ACTION = ["approve", "approve_with_edits", "return", "reject", "verify", "invalidate", "merge"] as const;
 export const PUBLICATION_STATUS = ["scheduled", "sent", "collecting", "ended", "withdrawn", "failed"] as const;
-export const TASK_TYPE = ["foundation_fix", "missing_fact", "correction"] as const;
+export const TASK_TYPE = ["foundation_fix", "missing_fact", "correction", "publish_failed"] as const;
 export const TASK_STATUS = ["open", "in_progress", "done"] as const;
 export const USAGE_CATEGORY = ["model", "channel_api"] as const;
 export const LOG_TYPE = ["agent_run", "admin_action"] as const;
@@ -162,7 +162,17 @@ export const topicSignals = sqliteTable(
 );
 
 // ---------- 8. 草稿 ----------
-export type DraftSentence = { text: string; factIds: string[]; needsFact: boolean };
+/**
+ * One sentence of a draft. `factIds` are the facts it cites; `needsFact` marks a sentence
+ * that states something checkable. `para` starts a new paragraph before this sentence.
+ */
+export type DraftSentence = { text: string; factIds: string[]; needsFact: boolean; para?: boolean };
+
+/** Result of the automatic checks on a draft (D-3, D-5, F-6). Empty issues = may be approved. */
+export type DraftCheck = {
+  issues: { kind: "missing_citation" | "invalid_citation" | "banned_phrase" | "channel_rule"; sentence?: number; message: string }[];
+  checkedAt: number;
+};
 
 export const drafts = sqliteTable(
   "drafts",
@@ -175,6 +185,11 @@ export const drafts = sqliteTable(
     title: text("title"),
     sentences: text("sentences", { mode: "json" }).$type<DraftSentence[]>().notNull(),
     parentDraftId: text("parent_draft_id"),
+    /** Channel-specific extras, e.g. {"subreddit":"r/defi"} for Reddit or {"url":"..."} for HN. */
+    meta: text("meta", { mode: "json" }).$type<Record<string, string>>(),
+    checks: text("checks", { mode: "json" }).$type<DraftCheck>(),
+    /** Latest return reason, handed to the writer for the rewrite (A-1). */
+    returnReason: text("return_reason"),
     status: text("status", { enum: DRAFT_STATUS }).notNull().default("generating"),
     scheduledAt: integer("scheduled_at"),
     version: integer("version").notNull().default(1),
@@ -233,6 +248,14 @@ export const publications = sqliteTable("publications", {
   projectId: projectRef(),
   draftId: text("draft_id").notNull().unique().references(() => drafts.id),
   channel: text("channel").notNull(),
+  scheduledAt: integer("scheduled_at").notNull().default(0),
+  /** P-5: while a project is in trial, every publication needs a person to confirm it. */
+  confirmedBy: text("confirmed_by"),
+  /** The exact text sent (or handed over in the manual pack). */
+  body: text("body").notNull().default(""),
+  title: text("title"),
+  externalId: text("external_id"),
+  lastError: text("last_error"),
   sentAt: integer("sent_at"),
   externalUrl: text("external_url"),
   status: text("status", { enum: PUBLICATION_STATUS }).notNull().default("scheduled"),

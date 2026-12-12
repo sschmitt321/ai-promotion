@@ -5,6 +5,7 @@ import { badRequest, conflict, notFound } from "../lib/errors";
 import { splitFacts } from "../agents/factSplitter";
 import { runAgent, type AgentContext } from "../agents/runner";
 import { writeApproval, writeLog } from "./audit";
+import { flagDraftsCiting } from "./drafts";
 
 export type FactStatus = (typeof FACT_STATUS)[number];
 type FactRow = typeof facts.$inferSelect;
@@ -142,7 +143,7 @@ export async function invalidateFact(db: Db, projectId: string, actor: string, i
     .where(and(eq(facts.projectId, projectId), eq(facts.id, id)))
     .returning();
   await writeApproval(db, { projectId, targetType: "fact", targetId: id, actor, action: "invalidate", reason });
-  return { fact: v!, affectedDrafts: await unpublishedDraftsCiting(db, projectId, id) };
+  return { fact: v!, affectedDrafts: await flagDraftsCiting(db, projectId, id) };
 }
 
 /** F-5: verified facts past their expiry date go back to pending. Run from the cron. */
@@ -161,6 +162,7 @@ export async function expireDueFacts(db: Db, now = Date.now()) {
       inputSummary: `F-${f.seq}`,
       outputIds: [f.id],
     });
+    await flagDraftsCiting(db, f.projectId, f.id);
   }
   return due;
 }

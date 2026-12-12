@@ -6,7 +6,7 @@ import { getProject } from "../services/projects";
 import { conflict } from "../lib/errors";
 import { costUsd, DEFAULT_MODEL, type ModelClient } from "./model";
 
-export type AgentName = "collector" | "planner" | "writer" | "monitor" | "fact_splitter";
+export type AgentName = "collector" | "planner" | "writer" | "checker" | "monitor" | "fact_splitter";
 
 export type AgentContext = {
   db: Db;
