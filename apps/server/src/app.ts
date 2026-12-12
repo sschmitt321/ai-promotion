@@ -3,9 +3,11 @@ import { HTTPException } from "hono/http-exception";
 import { authenticate, type AppEnv } from "./auth";
 import type { Db } from "./db/client";
 import { MissingKeyError, ModelCallError, type ModelClient } from "./agents/model";
+import type { Ask } from "./services/citations";
 import { contentRoutes } from "./routes/content";
 import { factRoutes } from "./routes/facts";
 import { hookRoutes } from "./routes/hooks";
+import { monitorRoutes, type MonitorVars } from "./routes/monitor";
 import { projectRoutes } from "./routes/projects";
 import { signalRoutes } from "./routes/signals";
 
@@ -14,6 +16,9 @@ export type AppDeps = {
   db: (env: AppEnv["Bindings"]) => Db;
   /** Optional model client override (tests). */
   modelClient?: ModelClient;
+  /** Optional overrides for the citation test's web answers and for site checks (tests). */
+  webAsk?: Ask;
+  fetch?: typeof fetch;
 };
 
 export function createApp(deps: AppDeps) {
@@ -38,10 +43,12 @@ export function createApp(deps: AppDeps) {
   hooks.route("/", hookRoutes);
   app.route("/api/hooks", hooks);
 
-  const api = new Hono<AppEnv & { Variables: { modelClient?: ModelClient } }>();
+  const api = new Hono<AppEnv & { Variables: MonitorVars }>();
   api.use("*", async (c, next) => {
     c.set("db", deps.db(c.env));
     if (deps.modelClient) c.set("modelClient", deps.modelClient);
+    if (deps.webAsk) c.set("webAsk", deps.webAsk);
+    if (deps.fetch) c.set("fetchImpl", deps.fetch);
     await next();
   });
   api.use("*", authenticate);
@@ -52,6 +59,7 @@ export function createApp(deps: AppDeps) {
   api.route("/projects", projectRoutes);
   api.route("/projects/:pid", factRoutes);
   api.route("/projects/:pid", signalRoutes);
+  api.route("/projects/:pid", monitorRoutes);
   api.route("/projects/:pid", contentRoutes);
 
   app.route("/api", api);

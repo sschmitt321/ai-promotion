@@ -29,6 +29,13 @@
       "when": 1797044209249,
       "tag": "0003_m2_signals_topics",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797046248670,
+      "tag": "0004_m3_monitoring",
+      "breakpoints": true
     }
   ]
 }

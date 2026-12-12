@@ -7,6 +7,8 @@ import { useHashRoute, useLoad } from "@/lib/hooks"
 import { useI18n } from "@/i18n"
 import { DevLogin } from "@/pages/DevLogin"
 import { FactsPage } from "@/pages/Facts"
+import { HealthPage } from "@/pages/Health"
+import { ResultsPage } from "@/pages/Results"
 import { ListsPage } from "@/pages/Lists"
 import { LogsPage } from "@/pages/Logs"
 import { ProjectsPage } from "@/pages/Projects"
@@ -36,6 +38,8 @@ const ICONS = {
   signals: "M2 8h2.5l1.5-4 3 8 1.5-4H14",
   publishing: "M2.5 8 13.5 3l-3 10.5L8 9Zm5.5 1L13.5 3",
   logs: "M8 4.5V8l2.5 1.5M13.5 8a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0Z",
+  results: "M3 13V8M6.5 13V4M10 13V9.5M13.5 13V6",
+  health: "M8 13.5s-5.5-3.2-5.5-7A3 3 0 0 1 8 4.8a3 3 0 0 1 5.5 1.7c0 3.8-5.5 7-5.5 7Z",
 }
 
 export function App() {
@@ -67,6 +71,8 @@ export function App() {
               { label: t("nav.publishing"), href: `${base}/publishing`, icon: <Glyph d={ICONS.publishing} /> },
               { label: t("nav.facts"), href: `${base}/facts`, icon: <Glyph d={ICONS.facts} /> },
               { label: t("nav.lists"), href: `${base}/lists`, icon: <Glyph d={ICONS.lists} /> },
+              { label: t("nav.results"), href: `${base}/results`, icon: <Glyph d={ICONS.results} /> },
+              { label: t("nav.health"), href: `${base}/health`, icon: <Glyph d={ICONS.health} /> },
             ],
           },
           {
@@ -116,6 +122,8 @@ export function App() {
         ) : null}
         {route.page === "publishing" ? <PublishingPage project={project} /> : null}
         {route.page === "signals" ? <SignalsPage projectId={pid} /> : null}
+        {route.page === "results" ? <ResultsPage projectId={pid} /> : null}
+        {route.page === "health" ? <HealthPage project={project} /> : null}
       </div>
     )
   }

@@ -67,7 +67,7 @@ export function TodoPage({ projectId }: { projectId: string }) {
             <Section title={t("todo.tasks")} count={data.openTasks.length} className="md:col-span-2">
               {data.openTasks.slice(0, 10).map((task) => (
                 <li key={task.id} className="flex items-center gap-3 py-2 text-sm">
-                  <StatusBadge tone={["publish_failed", "signal_alert", "source_failed"].includes(task.type) ? "danger" : "warning"}>{t(`task.${task.type}`)}</StatusBadge>
+                  <StatusBadge tone={["publish_failed", "signal_alert", "source_failed", "check_failed", "correction"].includes(task.type) ? "danger" : "warning"}>{t(`task.${task.type}`)}</StatusBadge>
                   <span className="line-clamp-1 flex-1">{task.title}</span>
                   <Button
                     size="sm"

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { drizzle } from "drizzle-orm/sqlite-proxy";
 import type { z } from "zod";
-import { createApp } from "../src/app";
+import { type AppDeps, createApp } from "../src/app";
 import type { Db } from "../src/db/client";
 import * as schema from "../src/db/schema";
 import type { ModelClient, ParseRequest, ParseResult } from "../src/agents/model";
@@ -47,9 +47,9 @@ export class FakeModel implements ModelClient {
 
 export const ADMIN = "admin@example.com";
 
-export function makeTestApp(opts: { model?: ModelClient } = {}) {
+export function makeTestApp(opts: { model?: ModelClient; webAsk?: AppDeps["webAsk"]; fetch?: typeof fetch } = {}) {
   const { db, raw } = makeTestDb();
-  const app = createApp({ db: () => db, modelClient: opts.model });
+  const app = createApp({ db: () => db, modelClient: opts.model, webAsk: opts.webAsk, fetch: opts.fetch });
   const env: Env = {
     DB: undefined as unknown as D1Database,
     ENVIRONMENT: "dev",

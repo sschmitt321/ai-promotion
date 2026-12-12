@@ -1,6 +1,8 @@
 /** A publishing adapter (PRD §9.2): check, publish, backfill and metrics. M1 implements publish and test. */
 export type PublishRequest = { title: string | null; body: string };
 export type PublishResult = { externalId: string; url: string };
+/** E-2 numbers for one post. null = the channel does not report it. X numbers come from twitterapi.io. */
+export type PostMetrics = { impressions: number | null; clicks: number | null; engagements: number; raw: Record<string, number> };
 
 export interface PublishAdapter {
   id: string;

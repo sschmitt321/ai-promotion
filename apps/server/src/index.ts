@@ -7,6 +7,10 @@ import { modelClientFor } from "./agents/providers";
 import { collectDue } from "./services/collector";
 import { expireTopics, planDue } from "./services/planner";
 import { publishDue } from "./services/publications";
+import { checkDue } from "./services/health";
+import { collectMetricsDue } from "./services/metrics";
+import { weeklyDue } from "./services/report";
+import { askFor } from "./routes/monitor";
 
 const app = createApp({ db: (env) => makeDb(env.DB) });
 
@@ -25,6 +29,9 @@ export default {
         publishDue(db, env),
         expireTopics(db),
         collectDue(db, env, { agentCtx }).then(() => planDue(db, agentCtx)),
+        checkDue(db),
+        collectMetricsDue(db, env),
+        weeklyDue(db, env, agentCtx, { ask: askFor(env) }),
       ]).then((rs) => {
         for (const r of rs) if (r.status === "rejected") console.error("scheduled step failed", r.reason);
       }),

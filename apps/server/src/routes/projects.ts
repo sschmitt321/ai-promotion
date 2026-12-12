@@ -35,6 +35,10 @@ const UpdateProject = z.object({
   contentMix: z.object({ product: z.number().min(0).max(1), tutorial: z.number().min(0).max(1), proof: z.number().min(0).max(1), trend: z.number().min(0).max(1) }).optional(),
   scoreWeights: z.object({ relevance: z.number().min(0), demand: z.number().min(0), timeliness: z.number().min(0), coverage: z.number().min(0) }).optional(),
   agentConfig: z.record(z.string(), z.object({ model: z.string().optional(), prompt: z.string().optional() })).optional(),
+  /** H-6 */
+  watchPages: z.array(z.object({ label: z.string().min(1).max(80), url: z.string().url().startsWith("http"), expect: z.string().max(200).nullish() })).max(30).optional(),
+  /** E-1 business metric cards */
+  metrics: z.array(z.object({ key: z.enum(["tvl", "github_stars", "manual"]), label: z.string().max(60).optional(), value: z.number().nullish() })).max(8).optional(),
 });
 
 export const projectRoutes = new Hono<AppEnv>()

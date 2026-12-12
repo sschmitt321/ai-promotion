@@ -16,4 +16,6 @@ export type Env = {
   DEFAULT_MODEL?: string;
   /** 32 random bytes, base64. Encrypts channel credentials (S-2). */
   MASTER_KEY?: string;
+  /** twitterapi.io key: reads numbers for posts on X (posting stays on the official API). */
+  TWITTERAPI_IO_KEY?: string;
 };
