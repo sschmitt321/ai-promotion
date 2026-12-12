@@ -1,0 +1,135 @@
+import * as React from "react"
+
+import { DashboardShell, type NavGroup } from "@/components/dashboard-shell"
+import { Toaster } from "@/components/ui/toast-stack"
+import { ApiError, api, devUser, type Me, type Project } from "@/lib/api"
+import { useHashRoute, useLoad } from "@/lib/hooks"
+import { useI18n } from "@/i18n"
+import { DevLogin } from "@/pages/DevLogin"
+import { FactsPage } from "@/pages/Facts"
+import { ListsPage } from "@/pages/Lists"
+import { LogsPage } from "@/pages/Logs"
+import { ProjectsPage } from "@/pages/Projects"
+import { SettingsPage } from "@/pages/Settings"
+import { TodoPage } from "@/pages/Todo"
+
+function Glyph({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  )
+}
+
+const ICONS = {
+  projects: "M2.5 4.5h4l1.5 1.5h5.5v6.5h-11Z",
+  todo: "M3 4.5h1.5M3 8h1.5M3 11.5h1.5M7 4.5h6M7 8h6M7 11.5h6",
+  facts: "M4 2.5h5.5l2.5 2.5v8.5H4ZM9.5 2.5V5H12M6 8h4M6 10.5h4",
+  lists: "M2.5 4h11M2.5 8h11M2.5 12h7",
+  settings: "M2.5 5h5M11.5 5h2M2.5 11h2M8.5 11h5M9.5 3.25v3.5M6.5 9.25v3.5",
+  logs: "M8 4.5V8l2.5 1.5M13.5 8a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0Z",
+}
+
+export function App() {
+  const { t } = useI18n()
+  const route = useHashRoute()
+  const me = useLoad(() => api<Me>("/me"), [])
+  const projects = useLoad(() => (me.data ? api<Project[]>("/projects") : Promise.resolve([] as Project[])), [me.data])
+
+  const unauthenticated = me.error instanceof ApiError && me.error.status === 401
+  if (unauthenticated || (me.error instanceof ApiError && me.error.status === 403 && devUser.get())) {
+    return <DevLogin onDone={me.reload} />
+  }
+  if (me.error) return <p className="p-6 text-sm">{me.error.message}</p>
+  if (!me.data) return <div className="p-6 text-sm text-muted-foreground">{t("common.loading")}</div>
+
+  const project = projects.data?.find((p) => p.id === route.projectId)
+  const base = project ? `#/p/${project.id}` : ""
+  const nav: NavGroup[] = [
+    { items: [{ label: t("nav.projects"), href: "#/", icon: <Glyph d={ICONS.projects} /> }] },
+    ...(project
+      ? [
+          {
+            label: project.name,
+            items: [
+              { label: t("nav.todo"), href: `${base}/todo`, icon: <Glyph d={ICONS.todo} /> },
+              { label: t("nav.facts"), href: `${base}/facts`, icon: <Glyph d={ICONS.facts} /> },
+              { label: t("nav.lists"), href: `${base}/lists`, icon: <Glyph d={ICONS.lists} /> },
+            ],
+          },
+          {
+            label: t("nav.manage"),
+            items: [
+              { label: t("nav.settings"), href: `${base}/settings`, icon: <Glyph d={ICONS.settings} /> },
+              { label: t("nav.logs"), href: `${base}/logs`, icon: <Glyph d={ICONS.logs} /> },
+            ],
+          },
+        ]
+      : []),
+  ]
+  const current = project ? `${base}/${route.page}` : "#/"
+
+  const switcher =
+    projects.data && projects.data.length > 1 ? (
+      <select
+        aria-label={t("nav.projects")}
+        value={project?.id ?? ""}
+        onChange={(e) => route.navigate(e.target.value ? `#/p/${e.target.value}/${route.page}` : "#/")}
+        className="h-9 max-w-48 rounded-lg border border-input bg-background px-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <option value="">{t("nav.projects")}</option>
+        {projects.data.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+      </select>
+    ) : null
+
+  let page: React.ReactNode
+  if (!project) {
+    page = <ProjectsPage me={me.data} onChanged={projects.reload} />
+  } else {
+    const pid = project.id
+    page = (
+      <div className="mx-auto flex w-full max-w-6xl flex-col p-0">
+        {route.page === "facts" ? <FactsPage projectId={pid} /> : null}
+        {route.page === "lists" ? <ListsPage projectId={pid} /> : null}
+        {route.page === "settings" ? <SettingsPage projectId={pid} me={me.data} onChanged={projects.reload} /> : null}
+        {route.page === "logs" ? <LogsPage projectId={pid} /> : null}
+        {route.page === "todo" ? <TodoPage projectId={pid} /> : null}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <DashboardShell
+        brand={{ label: t("appName"), href: "#/" }}
+        nav={nav}
+        current={current}
+        user={{ name: me.data.email.split("@")[0] ?? me.data.email, email: me.data.email }}
+        userMenu={[
+          { label: t("common.theme"), onSelect: () => document.documentElement.classList.toggle("dark") },
+          ...(devUser.get()
+            ? [
+                {
+                  label: t("common.signOut"),
+                  onSelect: () => {
+                    devUser.set(null)
+                    me.reload()
+                  },
+                },
+              ]
+            : []),
+        ]}
+        search={null}
+        actions={switcher}
+        onNavigate={(href) => route.navigate(href)}
+      >
+        {page}
+      </DashboardShell>
+      <Toaster />
+    </>
+  )
+}
