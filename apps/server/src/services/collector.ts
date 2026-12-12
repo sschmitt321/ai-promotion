@@ -14,6 +14,7 @@ import { RateLimitedError, type SourceDef } from "../sources/types";
 import { writeLog } from "./audit";
 import { importFacts } from "./facts";
 import { enabledListItems, ingestSignals } from "./signals";
+import { importSupportLog } from "./support";
 
 type ConnRow = typeof connections.$inferSelect;
 export const RETRIES = 2;
@@ -41,7 +42,13 @@ export async function runSource(db: Db, env: Env, conn: ConnRow, deps: Collector
       now,
       fetch: deps.fetch ?? ((i, init) => fetch(i, init)),
     });
+    const ctx = deps.agentCtx?.(conn.projectId);
     const stored = await ingestSignals(db, conn.projectId, source.id, out.signals);
+    // Support tickets are grouped before the cursor moves, so a failed grouping is retried.
+    if (out.supportLog) {
+      if (!ctx) throw new Error("no model configured to group support tickets");
+      stored.push(...(await importSupportLog(ctx, "agent:collector", out.supportLog, now, source.id)));
+    }
     await db
       .update(connections)
       .set({ cursor: out.cursor, lastRunAt: now, lastSuccessAt: now, lastError: null, failures: 0, retryAfter: null, updatedAt: now })
@@ -51,12 +58,11 @@ export async function runSource(db: Db, env: Env, conn: ConnRow, deps: Collector
       type: "agent_run",
       actor: "agent:collector",
       action: `source.${source.id}`,
-      inputSummary: `${out.signals.length} read, ${stored.length} new`,
+      inputSummary: `${out.signals.length || (out.supportLog ? "tickets" : 0)} read, ${stored.length} new`,
       outputIds: stored.map((s) => s.id),
       durationMs: Date.now() - started,
     });
     // §8: product changes are submitted as pending facts for a person to confirm.
-    const ctx = deps.agentCtx?.(conn.projectId);
     for (const s of stored.filter((x) => x.kind === "product_change" && x.detail && x.status !== "alerted")) {
       if (!ctx) break;
       try {

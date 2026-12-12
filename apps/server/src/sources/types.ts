@@ -28,7 +28,12 @@ export type SourceRun = {
   fetch: typeof fetch;
 };
 
-export type SourceResult = { signals: SignalInput[]; cursor: Record<string, unknown> | null };
+export type SourceResult = {
+  signals: SignalInput[];
+  cursor: Record<string, unknown> | null;
+  /** Raw support conversations; the collector scrubs and groups them into support signals. */
+  supportLog?: string;
+};
 
 export type SourceDef = {
   id: string;

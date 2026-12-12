@@ -211,6 +211,31 @@ describe("off-limits topics and support logs", () => {
     expect(seen[0]).toContain("v1.4");
   });
 
+  it("groups new Zendesk tickets into support signals, without personal data", async () => {
+    const seen: string[] = [];
+    const t = await setup((req) => {
+      seen.push(req.user);
+      return { questions: [{ question: "How long does a Base withdrawal take?", count: 3, example: null }] } satisfies z.infer<typeof SupportOutput>;
+    });
+    const now = Date.parse("2026-12-12T00:00:00Z");
+    await t.conn("zendesk", { subdomain: "stableflow" }, { email: "ops@example.com", apiToken: "zd_x" });
+    const ticket = (id: number, at: string) => ({ id, subject: "Withdrawal slow", description: `sent from 0x${"d".repeat(40)}, mail me at carol@mail.com`, created_at: at });
+    const f = fakeFetch([
+      [/page=2/, () => ({ results: [ticket(3, "2026-12-11T10:00:00Z")], next_page: null })],
+      [/stableflow\.zendesk\.com\/api\/v2\/search\.json/, () => ({ results: [ticket(1, "2026-12-01T10:00:00Z"), ticket(2, "2026-12-10T10:00:00Z")], next_page: "https://stableflow.zendesk.com/api/v2/search.json?page=2" })],
+    ]);
+    const r = await runSource(t.db, t.env, await t.connRow("zendesk"), { fetch: f.impl, agentCtx: t.ctx }, now);
+    expect(r).toMatchObject({ ok: true, stored: 1 });
+    expect(f.calls).toHaveLength(2);
+    expect(decodeURIComponent(f.calls[0]!.url)).toContain("created>=2026-12-05");
+    expect(f.calls[0]!.init?.headers).toMatchObject({ authorization: `Basic ${btoa("ops@example.com/token:zd_x")}` });
+    expect(seen[0]!.match(/--- ticket/g)).toHaveLength(2); // the Dec 1 ticket is before the window
+    expect(seen[0]).not.toMatch(/0xdddd|carol@mail/);
+    const signals = (await t.call("GET", `${t.base}/signals`, ALICE)).body;
+    expect(signals[0]).toMatchObject({ source: "zendesk", kind: "support" });
+    expect((await t.connRow("zendesk")).cursor).toEqual({ since: now });
+  });
+
   it("removes personal data before the model sees a support log", async () => {
     const seen: string[] = [];
     const t = await setup((req) => {

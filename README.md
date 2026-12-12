@@ -90,6 +90,7 @@ freeui 缺少的基础组件暂时放在 `apps/web/src/components/gaps`，补进
 | DefiLlama | 每天 | 协议 slug；可选 TVL 或 dexs/fees/derivatives 的 24 小时量 |
 | Google Search Console | 每周 | 服务账号 JSON。要先在 Search Console 里把服务账号邮箱加为该站点的用户 |
 | Hacker News | 每 6 小时 | 不需要凭证，用项目关键词搜索 |
+| Zendesk | 每周 | 子域名、客服邮箱和 API token（Admin Center → Apps and integrations → Zendesk API）。只读工单标题和首条消息，去掉个人信息后由 agent 归纳成常见问题 |
 | 客服日志 | 手动 | 在 Signals 页粘贴。导入前去掉钱包地址、交易哈希、邮箱、电话和用户名，agent 只保留出现 2 次以上的问题 |
 
 规划 agent 每天跑一次；有新讨论信号时最快 30 分钟后再跑。命中禁区主题的信号不进选题，只提醒审批人。热点选题当天过期。

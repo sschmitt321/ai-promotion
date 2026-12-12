@@ -200,7 +200,7 @@ function ConnectionsCard({ projectId, isAdmin }: { projectId: string; isAdmin: b
 }
 
 const every = (ms: number) => (ms >= 7 * 86400_000 ? "week" : ms >= 86400_000 ? "day" : ms >= 3600_000 ? `${Math.round(ms / 3600_000)} h` : `${Math.round(ms / 60_000)} min`)
-const FIELD: Record<string, string> = { token: "Token", serviceAccountJson: "Service account key (JSON)" }
+const FIELD: Record<string, string> = { token: "Token", serviceAccountJson: "Service account key (JSON)", email: "Agent email", apiToken: "API token" }
 
 /** §9.1/§9.3: one card per input source with its parameters, credentials, run-now and last result. */
 function SourcesCard({ projectId, isAdmin }: { projectId: string; isAdmin: boolean }) {
@@ -304,7 +304,7 @@ function SourceRow({ projectId, def, conn, isAdmin, onChanged }: { projectId: st
                 ) : (
                   <TextField
                     key={f}
-                    type="password"
+                    type={f === "email" ? "email" : "password"}
                     autoComplete="off"
                     label={`${FIELD[f] ?? f}${def.credentials.optional ? ` (${t("sources.credsOptional")})` : ""}`}
                     hint={conn?.hasCredentials ? t("sources.credsSet") : undefined}
