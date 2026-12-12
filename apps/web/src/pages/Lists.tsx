@@ -35,7 +35,7 @@ export function ListsPage({ projectId }: { projectId: string }) {
   )
 }
 
-function ListEditor({ projectId, type, items, onChanged }: { projectId: string; type: ListItemType; items: ListItem[]; onChanged: () => void }) {
+export function ListEditor({ projectId, type, items, onChanged }: { projectId: string; type: ListItemType; items: ListItem[]; onChanged: () => void }) {
   const { t } = useI18n()
   const [value, setValue] = React.useState("")
   async function run(fn: () => Promise<unknown>) {

@@ -22,14 +22,11 @@ const NEXT: Record<ProjectStatus, ProjectStatus[]> = {
 export function SettingsPage({ projectId, me, onChanged }: { projectId: string; me: Me; onChanged: () => void }) {
   const { t } = useI18n()
   const project = useLoad(() => api<Project>(`/projects/${projectId}`), [projectId])
-  const members = useLoad(() => api<Member[]>(`/projects/${projectId}/members`), [projectId])
-  const [email, setEmail] = React.useState("")
 
   async function run(fn: () => Promise<unknown>) {
     try {
       await fn()
       project.reload()
-      members.reload()
       onChanged()
     } catch (e) {
       toast((e as Error).message, { type: "error" })
@@ -66,22 +63,34 @@ export function SettingsPage({ projectId, me, onChanged }: { projectId: string; 
         </Card>
       ) : null}
 
-      {p?.budget ? (
-        <Card className="flex flex-col gap-2">
-          <h2 className="font-semibold">{t("settings.budget")}</h2>
-          <p className="text-sm text-muted-foreground">
-            {p.budget.limit != null
-              ? t("settings.spent", { spent: p.budget.spent.toFixed(2), limit: p.budget.limit })
-              : t("settings.noLimit", { spent: p.budget.spent.toFixed(2) })}
-          </p>
-          {p.budget.limit ? (
-            <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={Math.round(p.budget.ratio * 100)} aria-valuemin={0} aria-valuemax={100}>
-              <div className={p.budget.warn ? "h-full bg-destructive" : "h-full bg-primary"} style={{ width: `${Math.min(100, p.budget.ratio * 100)}%` }} />
-            </div>
-          ) : null}
-        </Card>
-      ) : null}
+      {p ? <BudgetCard key={`b-${p.id}`} project={p} isAdmin={me.isAdmin} onSaved={() => project.reload()} /> : null}
 
+      <MembersCard projectId={projectId} isAdmin={me.isAdmin} onChanged={onChanged} />
+      <ConnectionsCard projectId={projectId} isAdmin={me.isAdmin} />
+      <SourcesCard projectId={projectId} isAdmin={me.isAdmin} />
+      {p ? <WeightsCard project={p} isAdmin={me.isAdmin} onSaved={() => project.reload()} /> : null}
+      {p ? <MetricCardsCard key={`m-${p.id}`} project={p} isAdmin={me.isAdmin} onSaved={() => project.reload()} /> : null}
+      {p ? <WatchPagesCard key={`w-${p.id}`} project={p} isAdmin={me.isAdmin} onSaved={() => project.reload()} /> : null}
+    </div>
+  )
+}
+
+/** P-2 step 4 and Settings: the project's approvers. */
+export function MembersCard({ projectId, isAdmin, onChanged }: { projectId: string; isAdmin: boolean; onChanged?: () => void }) {
+  const { t } = useI18n()
+  const members = useLoad(() => api<Member[]>(`/projects/${projectId}/members`), [projectId])
+  const [email, setEmail] = React.useState("")
+  async function run(fn: () => Promise<unknown>) {
+    try {
+      await fn()
+      members.reload()
+      onChanged?.()
+    } catch (e) {
+      toast((e as Error).message, { type: "error" })
+    }
+  }
+  const me = { isAdmin }
+  return (
       <Card className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <h2 className="font-semibold">{t("settings.members")}</h2>
@@ -121,23 +130,83 @@ export function SettingsPage({ projectId, me, onChanged }: { projectId: string; 
           </form>
         ) : null}
       </Card>
-      <ConnectionsCard projectId={projectId} isAdmin={me.isAdmin} />
-      <SourcesCard projectId={projectId} isAdmin={me.isAdmin} />
-      {p ? <WeightsCard project={p} isAdmin={me.isAdmin} onSaved={() => project.reload()} /> : null}
-      {p ? <MetricCardsCard key={`m-${p.id}`} project={p} isAdmin={me.isAdmin} onSaved={() => project.reload()} /> : null}
-      {p ? <WatchPagesCard key={`w-${p.id}`} project={p} isAdmin={me.isAdmin} onSaved={() => project.reload()} /> : null}
-    </div>
   )
 }
 
-const FIELD_LABEL: Record<string, string> = { apiKey: "API key", apiSecret: "API key secret", accessToken: "Access token", accessSecret: "Access token secret" }
+/** P-9: monthly limit and what is spent. */
+export function BudgetCard({ project, isAdmin, onSaved }: { project: Project; isAdmin: boolean; onSaved: () => void }) {
+  const { t } = useI18n()
+  const [limit, setLimit] = React.useState(project.monthlyBudgetUsd != null ? String(project.monthlyBudgetUsd) : "")
+  const b = project.budget
+  return (
+    <Card className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-semibold">{t("settings.budget")}</h2>
+        <p className="text-sm text-muted-foreground">{t("budget.desc")}</p>
+      </div>
+      {b ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {b.limit != null ? t("settings.spent", { spent: b.spent.toFixed(2), limit: b.limit }) : t("settings.noLimit", { spent: b.spent.toFixed(2) })}
+          </p>
+          {b.limit ? (
+            <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={Math.round(b.ratio * 100)} aria-valuemin={0} aria-valuemax={100}>
+              <div className={b.warn ? "h-full bg-destructive" : "h-full bg-primary"} style={{ width: `${Math.min(100, b.ratio * 100)}%` }} />
+            </div>
+          ) : null}
+        </>
+      ) : null}
+      {isAdmin ? (
+        <div className="flex items-end gap-2">
+          <TextField className="max-w-48" label={t("projects.budget")} type="number" min="1" step="1" value={limit} onChange={(e) => setLimit(e.target.value)} />
+          <AsyncButton
+            onClick={async () => {
+              const r = await attempt(() => api(`/projects/${project.id}`, { method: "PATCH", body: { monthlyBudgetUsd: limit ? Number(limit) : null } }), t("budget.saved"))
+              if (!r) throw new Error("failed")
+              onSaved()
+            }}
+          >
+            {t("common.save")}
+          </AsyncButton>
+        </div>
+      ) : null}
+    </Card>
+  )
+}
 
-/** Channel credentials (§9.3). Write-only from the browser: the server never sends them back. */
-function ConnectionsCard({ projectId, isAdmin }: { projectId: string; isAdmin: boolean }) {
+const FIELD_LABEL: Record<string, string> = { token: "GitHub token", apiKey: "API key", apiSecret: "API key secret", accessToken: "Access token", accessSecret: "Access token secret" }
+
+const PARAM_LABEL: Record<string, string> = {
+  repo: "Repository (owner/name)",
+  branch: "Base branch (empty = default)",
+  path: "Articles folder",
+  format: "File format",
+  urlPattern: "Public URL pattern",
+  mergeMode: "Merge",
+}
+const PARAM_PLACEHOLDER: Record<string, string> = { repo: "acme/website", path: "content/blog", urlPattern: "https://example.com/blog/{slug}" }
+const PARAM_OPTIONS: Record<string, { value: string; label: string }[]> = {
+  format: [
+    { value: "md", label: "Markdown (.md)" },
+    { value: "mdx", label: "MDX (.mdx)" },
+  ],
+  mergeMode: [
+    { value: "auto", label: "Merge automatically once checks pass" },
+    { value: "manual", label: "A person merges the pull request" },
+  ],
+}
+const ADAPTER_LABEL: Record<string, string> = { x: "X", website: "Website (GitHub)" }
+
+/**
+ * Channel connections (§9.3). Credentials are write-only from the browser: the server
+ * never sends them back. Website also takes its repository settings (M4).
+ */
+export function ConnectionsCard({ projectId, isAdmin }: { projectId: string; isAdmin: boolean }) {
   const { t } = useI18n()
   const base = `/projects/${projectId}/connections`
-  const { data, error, reload } = useLoad(() => api<{ adapters: Record<string, string[]>; connections: Connection[] }>(base), [base])
+  const { data, error, reload } = useLoad(() => api<{ adapters: Record<string, string[]>; params?: Record<string, string[]>; connections: Connection[] }>(base), [base])
   const [values, setValues] = React.useState<Record<string, string>>({})
+  const [params, setParams] = React.useState<Record<string, Record<string, string>>>({})
   if (error) return <LoadError error={error} onRetry={reload} />
   if (!data) return null
   return (
@@ -148,15 +217,45 @@ function ConnectionsCard({ projectId, isAdmin }: { projectId: string; isAdmin: b
       </div>
       {Object.entries(data.adapters).map(([adapter, fields]) => {
         const conn = data.connections.find((c) => c.adapter === adapter)
+        const paramKeys = data.params?.[adapter] ?? []
+        const saved = Object.fromEntries(paramKeys.map((k) => [k, String(conn?.params?.[k] ?? "")]))
+        const current = { ...saved, ...(params[adapter] ?? {}) }
+        const paramsChanged = paramKeys.some((k) => current[k] !== saved[k])
+        const anyCred = fields.some((f) => values[`${adapter}.${f}`]?.trim())
         const filled = fields.every((f) => values[`${adapter}.${f}`]?.trim())
+        const connected = conn?.hasCredentials && (adapter !== "website" || !!saved.repo)
         return (
           <div key={adapter} className="flex flex-col gap-3 rounded-xl border p-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-medium">{adapter === "x" ? "X" : adapter}</span>
-              <StatusBadge tone={conn?.hasCredentials ? "success" : "neutral"}>{conn?.hasCredentials ? t("conn.set") : t("conn.unset")}</StatusBadge>
+              <span className="font-medium">{ADAPTER_LABEL[adapter] ?? adapter}</span>
+              <StatusBadge tone={connected ? "success" : "neutral"}>{connected ? t("conn.set") : t("conn.unset")}</StatusBadge>
             </div>
+            {adapter === "website" ? <p className="text-sm text-muted-foreground">{t("conn.websiteDesc")}</p> : null}
             {isAdmin ? (
               <>
+                {paramKeys.length ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {paramKeys.map((k) =>
+                      PARAM_OPTIONS[k] ? (
+                        <SelectField
+                          key={k}
+                          label={PARAM_LABEL[k] ?? k}
+                          options={PARAM_OPTIONS[k]!}
+                          value={current[k] || PARAM_OPTIONS[k]![0]!.value}
+                          onChange={(e) => setParams((p) => ({ ...p, [adapter]: { ...(p[adapter] ?? {}), [k]: e.target.value } }))}
+                        />
+                      ) : (
+                        <TextField
+                          key={k}
+                          label={PARAM_LABEL[k] ?? k}
+                          placeholder={PARAM_PLACEHOLDER[k]}
+                          value={current[k] ?? ""}
+                          onChange={(e) => setParams((p) => ({ ...p, [adapter]: { ...(p[adapter] ?? {}), [k]: e.target.value } }))}
+                        />
+                      ),
+                    )}
+                  </div>
+                ) : null}
                 <div className="grid gap-3 sm:grid-cols-2">
                   {fields.map((f) => (
                     <TextField
@@ -164,6 +263,7 @@ function ConnectionsCard({ projectId, isAdmin }: { projectId: string; isAdmin: b
                       label={FIELD_LABEL[f] ?? f}
                       type="password"
                       autoComplete="off"
+                      placeholder={conn?.hasCredentials ? t("conn.keep") : undefined}
                       value={values[`${adapter}.${f}`] ?? ""}
                       onChange={(e) => setValues((v) => ({ ...v, [`${adapter}.${f}`]: e.target.value }))}
                     />
@@ -179,12 +279,19 @@ function ConnectionsCard({ projectId, isAdmin }: { projectId: string; isAdmin: b
                     </AsyncButton>
                   ) : null}
                   <AsyncButton
-                    disabled={!filled}
+                    disabled={(anyCred && !filled) || (!filled && !paramsChanged)}
                     onClick={async () => {
-                      const credentials = Object.fromEntries(fields.map((f) => [f, values[`${adapter}.${f}`]!.trim()]))
-                      const r = await attempt(() => api(`${base}/${adapter}`, { method: "PUT", body: { credentials } }), t("conn.saved"))
+                      const body: Record<string, unknown> = {}
+                      if (filled) body.credentials = Object.fromEntries(fields.map((f) => [f, values[`${adapter}.${f}`]!.trim()]))
+                      if (paramKeys.length) {
+                        const withDefaults = { ...current }
+                        for (const [k, opts] of Object.entries(PARAM_OPTIONS)) if (paramKeys.includes(k) && !withDefaults[k]) withDefaults[k] = opts[0]!.value
+                        body.params = withDefaults
+                      }
+                      const r = await attempt(() => api(`${base}/${adapter}`, { method: "PUT", body }), t("conn.saved"))
                       if (!r) throw new Error("failed")
                       setValues({})
+                      setParams((p) => ({ ...p, [adapter]: {} }))
                       reload()
                     }}
                   >
@@ -205,7 +312,7 @@ const every = (ms: number) => (ms >= 7 * 86400_000 ? "week" : ms >= 86400_000 ? 
 const FIELD: Record<string, string> = { token: "Token", serviceAccountJson: "Service account key (JSON)", email: "Agent email", apiToken: "API token" }
 
 /** §9.1/§9.3: one card per input source with its parameters, credentials, run-now and last result. */
-function SourcesCard({ projectId, isAdmin }: { projectId: string; isAdmin: boolean }) {
+export function SourcesCard({ projectId, isAdmin }: { projectId: string; isAdmin: boolean }) {
   const { t } = useI18n()
   const base = `/projects/${projectId}`
   const defs = useLoad(() => api<SourceDef[]>(`${base}/sources`), [base])
@@ -345,7 +452,7 @@ const DEFAULT_MIX: Record<MixCategory, number> = { product: 0.4, tutorial: 0.3, 
 const DEFAULT_WEIGHTS: ScoreParts = { relevance: 0.35, demand: 0.3, timeliness: 0.15, coverage: 0.2 }
 
 /** T-3 weights and T-4 content mix, in percent. */
-function WeightsCard({ project, isAdmin, onSaved }: { project: Project; isAdmin: boolean; onSaved: () => void }) {
+export function WeightsCard({ project, isAdmin, onSaved }: { project: Project; isAdmin: boolean; onSaved: () => void }) {
   const { t } = useI18n()
   const toPct = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(Math.round(v * 100))]))
   const [mix, setMix] = React.useState(() => toPct({ ...DEFAULT_MIX, ...(project.contentMix ?? {}) }))
@@ -388,7 +495,7 @@ function WeightsCard({ project, isAdmin, onSaved }: { project: Project; isAdmin:
   )
 }
 
-function WatchPagesCard({ project, isAdmin, onSaved }: { project: Project; isAdmin: boolean; onSaved: () => void }) {
+export function WatchPagesCard({ project, isAdmin, onSaved }: { project: Project; isAdmin: boolean; onSaved: () => void }) {
   const { t } = useI18n()
   const [rows, setRows] = React.useState<WatchPage[]>(() => project.watchPages ?? [])
   const set = (i: number, patch: Partial<WatchPage>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)))
@@ -430,7 +537,7 @@ function WatchPagesCard({ project, isAdmin, onSaved }: { project: Project; isAdm
   )
 }
 
-function MetricCardsCard({ project, isAdmin, onSaved }: { project: Project; isAdmin: boolean; onSaved: () => void }) {
+export function MetricCardsCard({ project, isAdmin, onSaved }: { project: Project; isAdmin: boolean; onSaved: () => void }) {
   const { t } = useI18n()
   const [rows, setRows] = React.useState<MetricDef[]>(() => project.metrics ?? [])
   const set = (i: number, patch: Partial<MetricDef>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)))

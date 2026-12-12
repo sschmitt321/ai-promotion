@@ -1,10 +1,10 @@
 import * as React from "react"
 
-import { Button, Card, Dialog, EmptyState, TextField } from "@/components/gaps/primitives"
+import { Button, Card, Dialog, EmptyState, SelectField, TextField } from "@/components/gaps/primitives"
 import { LoadError, PageHeader } from "@/components/page"
 import { ProjectStatusBadge } from "@/components/status"
 import { toast } from "@/components/ui/toast-stack"
-import { api, type Me, type Project } from "@/lib/api"
+import { api, type Me, type Project, type SetupTemplate } from "@/lib/api"
 import { useLoad } from "@/lib/hooks"
 import { useI18n } from "@/i18n"
 
@@ -43,34 +43,45 @@ export function ProjectsPage({ me, onChanged }: { me: Me; onChanged: () => void 
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {data?.map((p) => (
-          <a key={p.id} href={`#/p/${p.id}/todo`} className="rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <a key={p.id} href={p.status === "draft" && me.isAdmin ? `#/p/${p.id}/setup/2` : `#/p/${p.id}/todo`} className="rounded-2xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <Card className="flex h-full flex-col gap-3 transition-colors hover:bg-muted/50">
               <div className="flex items-start justify-between gap-2">
                 <h2 className="font-semibold">{p.name}</h2>
                 <ProjectStatusBadge status={p.status} />
               </div>
               <p className="text-sm text-muted-foreground">{p.domain ?? "—"}</p>
+              {p.status === "draft" && me.isAdmin ? <span className="mt-auto text-xs text-primary">{t("projects.setup")} →</span> : null}
             </Card>
           </a>
         ))}
       </div>
       <NewProjectDialog
+        projects={data ?? []}
         open={creating}
         onClose={() => setCreating(false)}
         onCreated={(p) => {
           setCreating(false)
           toast(t("projects.created"), { type: "success" })
           onChanged()
-          location.hash = `#/p/${p.id}/facts`
+          location.hash = `#/p/${p.id}/setup/2`
         }}
       />
     </div>
   )
 }
 
-function NewProjectDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (p: Project) => void }) {
+/** P-2 step 1 (basics) and P-3 (start from a template or another project's setup). */
+function NewProjectDialog({ projects, open, onClose, onCreated }: { projects: Project[]; open: boolean; onClose: () => void; onCreated: (p: Project) => void }) {
   const { t } = useI18n()
   const [busy, setBusy] = React.useState(false)
+  const templates = useLoad(() => (open ? api<SetupTemplate[]>("/projects/templates") : Promise.resolve([] as SetupTemplate[])), [open])
+  const [from, setFrom] = React.useState("")
+  const origins = [
+    { value: "", label: t("projects.blank") },
+    ...(templates.data ?? []).map((x) => ({ value: `template:${x.id}`, label: t("projects.template", { name: x.label }) })),
+    ...projects.filter((p) => p.status !== "archived").map((p) => ({ value: `copy:${p.id}`, label: t("projects.copy", { name: p.name }) })),
+  ]
+  const chosen = templates.data?.find((x) => `template:${x.id}` === from)
   return (
     <Dialog open={open} onClose={onClose} title={t("projects.new")}>
       <form
@@ -90,6 +101,8 @@ function NewProjectDialog({ open, onClose, onCreated }: { open: boolean; onClose
                 contentLanguage: f.get("language") || "zh-CN",
                 monthlyBudgetUsd: budget ? Number(budget) : null,
                 finance: f.get("finance") === "on",
+                ...(from.startsWith("template:") ? { template: from.slice(9) } : {}),
+                ...(from.startsWith("copy:") ? { copyFrom: from.slice(5) } : {}),
               },
             })
             onCreated(p)
@@ -101,6 +114,10 @@ function NewProjectDialog({ open, onClose, onCreated }: { open: boolean; onClose
         }}
       >
         <TextField name="name" label={t("projects.name")} required autoFocus />
+        <div className="flex flex-col gap-1">
+          <SelectField label={t("projects.startFrom")} options={origins} value={from} onChange={(e) => setFrom(e.target.value)} />
+          <p className="text-xs text-muted-foreground">{chosen?.description ? `${chosen.description} ` : ""}{from ? t("projects.copyNote") : ""}</p>
+        </div>
         <TextField name="domain" label={t("projects.domain")} placeholder="stableflow.ai" />
         <div className="grid grid-cols-2 gap-3">
           <TextField name="timezone" label={t("projects.timezone")} defaultValue="Asia/Shanghai" />

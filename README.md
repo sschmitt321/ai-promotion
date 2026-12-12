@@ -10,8 +10,8 @@
 | M0 基础 | 数据库与权限、登录、项目与成员、事实库 | 接口和界面完成 |
 | M1 主线 | 写稿 agent、草稿与审批、X 自动发布、Reddit/HN 发布包 | 完成 |
 | M2 信号 | 输入源采集、规划 agent、选题池打分与内容配比 | 完成 |
-| M3 监测 | 站点健康、AI 引用测试、效果页、周报 | 完成（待合并） |
-| M4 | 新建向导、模板、预算、官网发布渠道 | 未开始 |
+| M3 监测 | 站点健康、AI 引用测试、效果页、周报 | 完成 |
+| M4 多项目 | 新建向导、模板、预算、官网发布渠道 | 完成（待合并） |
 
 ## 技术栈（PRD §11.1）
 
@@ -104,6 +104,13 @@ freeui 缺少的基础组件暂时放在 `apps/web/src/components/gaps`，补进
 - **AI 引用测试**：每周一用 Lists 页的问题去问 DeepSeek，开启联网搜索（`deepseek-flash` 加 `deepseek_web_search`、`deepseek_read_url` 两个工具），再调一次模型把回答和已核实事实对比，说错的地方开"需纠正"待办。用的是 `DEEPSEEK_API_KEY`。
 - **渠道数据**：发出后第 1 小时、第 1、3、7、14 天各取一次。X 的数据通过 twitterapi.io 读取（`wrangler secret put TWITTERAPI_IO_KEY`，每条 $0.00015，计入预算），发帖仍走官方 API；Reddit 和 HN 读公开数字。
 - **周报**：每周一 9 点（项目时区）自动生成，也可以在 Results 页手动生成。周报里的权重调整建议要审批人点"Apply"才会生效。
+
+## 多项目（M4）
+
+- **新建向导**：Projects → New project 填基本信息，并选择从空白、模板（Crypto / DeFi 或 Open-source developer tool）或某个现有项目开始。建好后进入 Finish setup 页，依次完成：导入事实、连接渠道和输入源、添加审批人、内容配比和禁区、结果卡片和预算，最后点 Start trial。需要至少一位审批人和一条事实才能开始试运行。
+- **模板与复制**：复制渠道组合、输入源参数、内容配比、禁区规则和结果卡片定义。不复制事实、凭证、带 secret/token/key 的参数、手填的指标数值，也不复制官网仓库地址和文章 URL 规则，避免新项目发到别人的仓库。
+- **预算**：每 5 分钟检查一次。本月用量到 80% 和 100% 时各在 Today 开一条 Budget 待办（每月每档一次）。到 100% 后 agent 不再出选题和草稿，已通过的内容照常发布。
+- **官网发布渠道**：在 Settings → Channel connections → Website (GitHub) 填仓库（owner/name）、分支、文章目录、md/mdx、公开 URL 规则（含 `{slug}`）、合并方式，以及一个对该仓库有 contents 和 pull requests 写权限的 GitHub fine-grained token。填好仓库后，审批通过的文章会：从基础分支新建分支 → 写入带 front matter 的 Markdown 文件（不覆盖已有文件）→ 开 PR。之后每 5 分钟检查一次：所有 check 通过时自动 squash 合并（合并方式选 manual 时等人合并）；分支保护不允许合并时继续等；check 失败或 PR 被关闭时标记失败并开待办。合并后发布记录的链接换成文章的公开地址。撤回会关闭还没合并的 PR。没填仓库时，官网文章仍是手动发布包。
 
 ## 安全约定
 

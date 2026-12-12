@@ -6,8 +6,9 @@ import { expireDueFacts } from "./services/facts";
 import { modelClientFor } from "./agents/providers";
 import { collectDue } from "./services/collector";
 import { expireTopics, planDue } from "./services/planner";
-import { publishDue } from "./services/publications";
+import { publishDue, websiteMergeDue } from "./services/publications";
 import { checkDue } from "./services/health";
+import { budgetAlerts } from "./services/budget";
 import { collectMetricsDue } from "./services/metrics";
 import { weeklyDue } from "./services/report";
 import { askFor } from "./routes/monitor";
@@ -27,9 +28,11 @@ export default {
         expireDueFacts(db),
         deferOverdueDrafts(db),
         publishDue(db, env),
+        websiteMergeDue(db, env),
         expireTopics(db),
         collectDue(db, env, { agentCtx }).then(() => planDue(db, agentCtx)),
         checkDue(db),
+        budgetAlerts(db),
         collectMetricsDue(db, env),
         weeklyDue(db, env, agentCtx, { ask: askFor(env) }),
       ]).then((rs) => {

@@ -8,7 +8,7 @@ import type { AgentContext } from "../agents/runner";
 import { requireAdmin, requireProjectAccess, type AppEnv } from "../auth";
 import { CHANNELS } from "../channels/registry";
 import { drafts, draftVersions, DRAFT_TYPE, facts, tasks, TOPIC_SOURCE, TOPIC_STATUS } from "../db/schema";
-import { ADAPTER_FIELDS, listConnections, testConnection, upsertConnection } from "../services/connections";
+import { ADAPTER_FIELDS, ADAPTER_PARAMS, channelMode, listConnections, testConnection, upsertConnection } from "../services/connections";
 import { approveDraft, editDraft, generateDraft, getDraft, listDrafts, returnDraft } from "../services/drafts";
 import {
   confirmPublication,
@@ -39,7 +39,14 @@ export const contentRoutes = new Hono<Env>()
     requireProjectAccess(c.get("user"), c.req.param("pid")!);
     await next();
   })
-  .get("/channels", (c) => c.json(Object.values(CHANNELS).map(({ id, label, mode, types, packHints }) => ({ id, label, mode, types, packHints: packHints ?? [] }))))
+  // mode is per project: the website channel turns automatic once its repository is connected.
+  .get("/channels", async (c) =>
+    c.json(
+      await Promise.all(
+        Object.values(CHANNELS).map(async ({ id, label, types, packHints }) => ({ id, label, mode: await channelMode(c.get("db"), c.req.param("pid")!, id), types, packHints: packHints ?? [] })),
+      ),
+    ),
+  )
 
   // ---------- 选题 ----------
   .get("/topics", zValidator("query", z.object({ status: z.enum(TOPIC_STATUS).optional() })), async (c) => {
@@ -153,7 +160,7 @@ export const contentRoutes = new Hono<Env>()
   })
 
   // ---------- 渠道连接（P 权限：管理员配置，审批人只读） ----------
-  .get("/connections", async (c) => c.json({ adapters: ADAPTER_FIELDS, connections: await listConnections(c.get("db"), c.req.param("pid")!) }))
+  .get("/connections", async (c) => c.json({ adapters: ADAPTER_FIELDS, params: ADAPTER_PARAMS, connections: await listConnections(c.get("db"), c.req.param("pid")!) }))
   // Sources keep their own "run now" (routes/signals.ts); the test below is for publishing channels.
   .put(
     "/connections/:adapter",

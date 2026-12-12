@@ -16,6 +16,7 @@ import {
   type DraftSentence,
 } from "../db/schema";
 import { badRequest, conflict, notFound } from "../lib/errors";
+import { channelMode } from "./connections";
 import { writeApproval, writeLog } from "./audit";
 import { getProject } from "./projects";
 import { getTopic, setTopicStatus } from "./topics";
@@ -323,7 +324,7 @@ export async function approveDraft(ctx: AgentContext, actor: string, id: string,
   const scheduledAt = opts.scheduledAt ?? fresh.scheduledAt ?? Date.now();
   await ctx.db
     .update(drafts)
-    .set({ status: channel.mode === "auto" ? "scheduled" : "awaiting_manual", scheduledAt, updatedAt: Date.now() })
+    .set({ status: (await channelMode(ctx.db, ctx.projectId, channel.id)) === "auto" ? "scheduled" : "awaiting_manual", scheduledAt, updatedAt: Date.now() })
     .where(and(eq(drafts.projectId, ctx.projectId), eq(drafts.id, id)));
   const [pub] = await ctx.db
     .insert(publications)
