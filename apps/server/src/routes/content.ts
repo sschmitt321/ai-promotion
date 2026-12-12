@@ -20,6 +20,7 @@ import {
   retryPublication,
   withdrawPublication,
 } from "../services/publications";
+import { openMissingFactTasks } from "../services/planner";
 import { createTopic, decideTopic, listTopics } from "../services/topics";
 
 type Env = AppEnv & { Variables: { modelClient?: ModelClient } };
@@ -62,7 +63,9 @@ export const contentRoutes = new Hono<Env>()
   )
   .post("/topics/:id/decision", zValidator("json", z.object({ decision: z.enum(["approve", "reject"]), reason: z.string().optional() })), async (c) => {
     const { decision, reason } = c.req.valid("json");
-    return c.json(await decideTopic(c.get("db"), c.req.param("pid")!, c.get("user").email, c.req.param("id"), decision, reason));
+    const t = await decideTopic(c.get("db"), c.req.param("pid")!, c.get("user").email, c.req.param("id"), decision, reason);
+    if (decision === "approve") await openMissingFactTasks(c.get("db"), c.req.param("pid")!, t.id);
+    return c.json(t);
   })
   .post(
     "/topics/:id/drafts",
@@ -151,6 +154,7 @@ export const contentRoutes = new Hono<Env>()
 
   // ---------- 渠道连接（P 权限：管理员配置，审批人只读） ----------
   .get("/connections", async (c) => c.json({ adapters: ADAPTER_FIELDS, connections: await listConnections(c.get("db"), c.req.param("pid")!) }))
+  // Sources keep their own "run now" (routes/signals.ts); the test below is for publishing channels.
   .put(
     "/connections/:adapter",
     zValidator("json", z.object({ params: z.record(z.string(), z.unknown()).optional(), credentials: z.record(z.string(), z.string()).optional(), enabled: z.boolean().optional() })),

@@ -5,7 +5,9 @@ import type { Db } from "./db/client";
 import { MissingKeyError, ModelCallError, type ModelClient } from "./agents/model";
 import { contentRoutes } from "./routes/content";
 import { factRoutes } from "./routes/facts";
+import { hookRoutes } from "./routes/hooks";
 import { projectRoutes } from "./routes/projects";
+import { signalRoutes } from "./routes/signals";
 
 export type AppDeps = {
   /** Builds the database handle for a request (D1 in Workers, node:sqlite in tests). */
@@ -27,6 +29,15 @@ export function createApp(deps: AppDeps) {
 
   app.get("/api/health", (c) => c.json({ ok: true, env: c.env.ENVIRONMENT }));
 
+  // Webhooks authenticate with their own signatures, so they sit outside Access.
+  const hooks = new Hono<AppEnv>();
+  hooks.use("*", async (c, next) => {
+    c.set("db", deps.db(c.env));
+    await next();
+  });
+  hooks.route("/", hookRoutes);
+  app.route("/api/hooks", hooks);
+
   const api = new Hono<AppEnv & { Variables: { modelClient?: ModelClient } }>();
   api.use("*", async (c, next) => {
     c.set("db", deps.db(c.env));
@@ -40,6 +51,7 @@ export function createApp(deps: AppDeps) {
   });
   api.route("/projects", projectRoutes);
   api.route("/projects/:pid", factRoutes);
+  api.route("/projects/:pid", signalRoutes);
   api.route("/projects/:pid", contentRoutes);
 
   app.route("/api", api);

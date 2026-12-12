@@ -43,7 +43,7 @@ export async function updateProject(
   db: Db,
   actor: string,
   id: string,
-  patch: Partial<Pick<typeof projects.$inferInsert, "name" | "domain" | "timezone" | "contentLanguage" | "monthlyBudgetUsd" | "contentMix" | "agentConfig">>,
+  patch: Partial<Pick<typeof projects.$inferInsert, "name" | "domain" | "timezone" | "contentLanguage" | "monthlyBudgetUsd" | "contentMix" | "agentConfig" | "scoreWeights">>,
 ) {
   const before = await getProject(db, id);
   if (before.status === "archived") throw conflict("archived projects are read-only");
