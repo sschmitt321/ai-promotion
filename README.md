@@ -8,7 +8,7 @@
 | 阶段 | 内容 | 状态 |
 | --- | --- | --- |
 | M0 基础 | 数据库与权限、登录、项目与成员、事实库 | 接口和界面完成 |
-| M1 主线 | 写稿 agent、草稿与审批、X 自动发布、Reddit/HN 发布包 | 后端完成，界面进行中 |
+| M1 主线 | 写稿 agent、草稿与审批、X 自动发布、Reddit/HN 发布包 | 完成（待合并） |
 | M2–M4 | 采集与选题、监测与周报、新建向导与多项目 | 未开始 |
 
 ## 技术栈（PRD §11.1）
@@ -17,7 +17,7 @@
 - 数据库：D1 + Drizzle ORM，迁移脚本在 `apps/server/migrations`
 - 定时：Cron Triggers，每 5 分钟一次总调度
 - 登录：Cloudflare Access；项目级权限由 `members` 表判断
-- 模型：Anthropic API，默认 `claude-opus-5-5`，可按项目、按 agent 覆盖（`projects.agent_config`）
+- 模型：DeepSeek（OpenAI 兼容的 Chat Completions + JSON Output，回复用 zod 校验，不合格自动重试一次），默认 `deepseek-v4-pro`。可按项目、按 agent 覆盖（`projects.agent_config`），例如检查 agent 用更便宜的 `deepseek-flash`：`{"checker": {"model": "deepseek-flash"}}`。模型 id 以 `claude-` 开头时走 Anthropic API，需要另配 `ANTHROPIC_API_KEY`。预算按 DeepSeek 高峰时段、未命中缓存的价格计，偏保守。
 - 前端：React 19 + Vite + Tailwind v4 + freeui，构建后由同一个 Worker 提供（`apps/web`）
 
 ## 本地开发
@@ -41,7 +41,7 @@ curl -H 'x-dev-user: admin@example.com' -H 'content-type: application/json' \
   -X POST localhost:8787/api/projects -d '{"name":"StableFlow","finance":true}'
 ```
 
-需要调用模型的接口（事实批量导入）要在 `apps/server/.dev.vars` 里写 `ANTHROPIC_API_KEY=...`。
+需要调用模型的接口（事实批量导入、写稿、检查、退回重写）要在 `apps/server/.dev.vars` 里写 `DEEPSEEK_API_KEY=...`。
 
 保存渠道凭证（X）还需要 `MASTER_KEY`：32 字节随机数的 base64，例如 `openssl rand -base64 32`。生产环境用 `wrangler secret put MASTER_KEY`。非 production 环境的发布一律是 dry run，只记录不发送。
 
@@ -89,5 +89,5 @@ freeui 缺少的基础组件暂时放在 `apps/web/src/components/gaps`，补进
 
 1. `wrangler d1 create ai-promotion-preview` 和 `wrangler d1 create ai-promotion`，把 id 填进 `wrangler.toml`
 2. 配置 Cloudflare Access 应用，填 `ACCESS_TEAM_DOMAIN`，用 `wrangler secret put ACCESS_AUD --env <env>` 设置 audience
-3. `wrangler secret put ANTHROPIC_API_KEY --env <env>`
+3. `wrangler secret put DEEPSEEK_API_KEY --env <env>`，以及 `MASTER_KEY`（只有覆盖成 `claude-*` 模型时才需要 `ANTHROPIC_API_KEY`）
 4. `wrangler d1 migrations apply DB --remote --env <env>`，然后 `pnpm deploy:preview`

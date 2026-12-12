@@ -4,8 +4,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { requireProjectAccess, type AppEnv } from "../auth";
 import { FACT_STATUS, LIST_ITEM_TYPE, logs } from "../db/schema";
-import { AnthropicModelClient, type ModelClient } from "../agents/model";
-import { badRequest } from "../lib/errors";
+import type { ModelClient } from "../agents/model";
+import { modelClientFor } from "../agents/providers";
 import {
   addListItem,
   createFacts,
@@ -29,10 +29,7 @@ const NewFact = z.object({
 export type FactRouteEnv = AppEnv & { Variables: { modelClient?: ModelClient } };
 
 function modelClient(c: { env: AppEnv["Bindings"]; get: (k: "modelClient") => ModelClient | undefined }): ModelClient {
-  const injected = c.get("modelClient");
-  if (injected) return injected;
-  if (!c.env.ANTHROPIC_API_KEY) throw badRequest("ANTHROPIC_API_KEY is not configured");
-  return new AnthropicModelClient(c.env.ANTHROPIC_API_KEY);
+  return c.get("modelClient") ?? modelClientFor(c.env);
 }
 
 /** Mounted under /api/projects/:pid */

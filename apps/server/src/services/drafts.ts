@@ -37,6 +37,9 @@ export function listDrafts(db: Db, projectId: string, statuses?: string[]) {
   return db.select().from(drafts).where(where).orderBy(desc(drafts.updatedAt));
 }
 
+/** Issue kinds shown to the approver as warnings; they do not block approval. */
+export const WARNING_KINDS: string[] = ["fact_mismatch"];
+
 async function verifiedFacts(db: Db, projectId: string) {
   return db
     .select({ id: facts.id, seq: facts.seq, statement: facts.statement, sourceUrl: facts.sourceUrl })
@@ -100,8 +103,15 @@ export async function checkDraft(ctx: AgentContext, draft: DraftRow): Promise<Dr
   const project = await getProject(ctx.db, ctx.projectId);
   const channel = getChannel(draft.channel)!;
   const rules = await enabledList(ctx.db, ctx.projectId, "banned_phrase");
+  // The checker sees the cited facts' exact wording, so it can catch a sentence that drifts from them.
+  const cited = [...new Set(draft.sentences.flatMap((s) => s.factIds))];
+  const citedFacts = cited.length
+    ? await ctx.db.select({ id: facts.id, seq: facts.seq, statement: facts.statement }).from(facts).where(and(eq(facts.projectId, ctx.projectId), inArray(facts.id, cited)))
+    : [];
+  const refOf = new Map(citedFacts.map((f) => [f.id, `F-${f.seq}`]));
+  const checkerSentences = draft.sentences.map((s) => ({ text: s.text, cites: s.factIds.map((id) => refOf.get(id)).filter((r): r is string => !!r) }));
   const verdict = await runAgent(ctx, "checker", `draft.check ${draft.id}`, draft.sentences.map((s) => s.text).join(" "), async (model) => {
-    const res = await runChecker(ctx.model, model, draft.sentences.map((s) => s.text), rules);
+    const res = await runChecker(ctx.model, model, checkerSentences, citedFacts.sort((a, b) => a.seq - b.seq).map((f) => ({ ref: `F-${f.seq}`, statement: f.statement })), rules);
     return { result: res.output, outputIds: [draft.id], usedModel: res.model, inputTokens: res.inputTokens, outputTokens: res.outputTokens };
   });
   const sentences = draft.sentences.map((s, i) => {
@@ -110,6 +120,9 @@ export async function checkDraft(ctx: AgentContext, draft: DraftRow): Promise<Dr
   });
   const issues: DraftCheck["issues"] = [
     ...(await citationIssues(ctx.db, ctx.projectId, sentences)),
+    ...verdict.sentences
+      .filter((v) => v.drift && v.index >= 0 && v.index < sentences.length && sentences[v.index]!.factIds.length > 0)
+      .map((v) => ({ kind: "fact_mismatch" as const, sentence: v.index, message: v.driftReason || "May say more than the cited facts" })),
     ...verdict.sentences
       .filter((v) => v.bannedRule && v.index >= 0 && v.index < sentences.length)
       .map((v) => ({ kind: "banned_phrase" as const, sentence: v.index, message: `Banned: ${v.bannedRule}` })),
@@ -171,9 +184,18 @@ async function writerInput(ctx: AgentContext, d: { topicId: string; channel: Cha
   };
 }
 
+/** Missing facts become tasks; the same open request is not repeated across drafts and rewrites. */
 async function recordMissingFacts(db: Db, projectId: string, draftId: string, missing: string[]) {
+  const open = await db
+    .select({ title: tasks.title })
+    .from(tasks)
+    .where(and(eq(tasks.projectId, projectId), eq(tasks.type, "missing_fact"), inArray(tasks.status, ["open", "in_progress"])));
+  const seen = new Set(open.map((r) => r.title.trim().toLowerCase()));
   for (const title of missing.slice(0, 10)) {
-    await db.insert(tasks).values({ projectId, type: "missing_fact", title, relatedId: draftId });
+    const key = title.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    await db.insert(tasks).values({ projectId, type: "missing_fact", title: title.trim(), relatedId: draftId });
   }
 }
 
@@ -282,7 +304,8 @@ export async function approveDraft(ctx: AgentContext, actor: string, id: string,
   // Citations can go stale between the last check and now (a fact expired); re-check them.
   await recheckCitations(ctx.db, ctx.projectId, id);
   const fresh = await getDraft(ctx.db, ctx.projectId, id);
-  const issues = fresh.checks?.issues ?? [{ kind: "channel_rule" as const, message: "Draft has not been checked" }];
+  // A model's drift verdict is advice for the approver (not yet reliable enough to block); the rest blocks.
+  const issues = (fresh.checks?.issues ?? [{ kind: "channel_rule" as const, message: "Draft has not been checked" }]).filter((i) => !WARNING_KINDS.includes(i.kind));
   if (issues.length) throw conflict(`draft has ${issues.length} open issue(s): ${issues[0]!.message}`);
 
   const project = await getProject(ctx.db, ctx.projectId);

@@ -8,6 +8,9 @@ export type Env = {
   ACCESS_AUD?: string;
   /** Comma-separated emails that are always system admins (bootstraps the first admin). */
   BOOTSTRAP_ADMIN_EMAILS?: string;
+  /** Default provider. */
+  DEEPSEEK_API_KEY?: string;
+  /** Only needed when a model override names a claude-* model. */
   ANTHROPIC_API_KEY?: string;
   /** Default model for agents; per-project overrides live in projects.agent_config. */
   DEFAULT_MODEL?: string;

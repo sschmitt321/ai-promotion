@@ -2,12 +2,12 @@ import { zValidator } from "@hono/zod-validator";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { AnthropicModelClient, type ModelClient } from "../agents/model";
+import type { ModelClient } from "../agents/model";
+import { modelClientFor } from "../agents/providers";
 import type { AgentContext } from "../agents/runner";
 import { requireAdmin, requireProjectAccess, type AppEnv } from "../auth";
 import { CHANNELS } from "../channels/registry";
 import { drafts, draftVersions, DRAFT_TYPE, facts, tasks, TOPIC_SOURCE, TOPIC_STATUS } from "../db/schema";
-import { badRequest } from "../lib/errors";
 import { ADAPTER_FIELDS, listConnections, testConnection, upsertConnection } from "../services/connections";
 import { approveDraft, editDraft, generateDraft, getDraft, listDrafts, returnDraft } from "../services/drafts";
 import {
@@ -25,11 +25,7 @@ import { createTopic, decideTopic, listTopics } from "../services/topics";
 type Env = AppEnv & { Variables: { modelClient?: ModelClient } };
 
 function agentCtx(c: { env: Env["Bindings"]; get: <K extends keyof Env["Variables"]>(k: K) => Env["Variables"][K]; req: { param: (k: string) => string | undefined } }): AgentContext {
-  const injected = c.get("modelClient");
-  let model: ModelClient;
-  if (injected) model = injected;
-  else if (c.env.ANTHROPIC_API_KEY) model = new AnthropicModelClient(c.env.ANTHROPIC_API_KEY);
-  else throw badRequest("ANTHROPIC_API_KEY is not configured");
+  const model: ModelClient = c.get("modelClient") ?? modelClientFor(c.env);
   return { db: c.get("db"), model, projectId: c.req.param("pid")!, defaultModel: c.env.DEFAULT_MODEL };
 }
 

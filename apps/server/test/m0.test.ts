@@ -127,14 +127,14 @@ describe("fact library", () => {
     expect(res.body.map((f: { status: string }) => f.status)).toEqual(["pending", "pending"]);
     expect(res.body[0].submittedBy).toBe("agent:fact_splitter");
     expect(model.calls[0]!.user).toContain("<material>");
-    expect(model.calls[0]!.model).toBe("claude-opus-5-5");
+    expect(model.calls[0]!.model).toBe("deepseek-v4-pro");
 
     const log = raw.prepare("SELECT actor, model, cost_usd FROM logs WHERE type='agent_run'").get() as Record<string, unknown>;
     expect(log.actor).toBe("agent:fact_splitter");
-    expect(log.cost_usd).toBeCloseTo((1000 * 4 + 500 * 20) / 1e6);
+    expect(log.cost_usd).toBeCloseTo((1000 * 1.32 + 500 * 3.96) / 1e6);
 
     // Exhausted budget blocks further automatic generation.
-    await call("PATCH", `/api/projects/${sf.id}`, ADMIN, { monthlyBudgetUsd: 0.001 });
+    await call("PATCH", `/api/projects/${sf.id}`, ADMIN, { monthlyBudgetUsd: 0.0001 });
     expect((await call("POST", `/api/projects/${sf.id}/facts/import`, ALICE, { text: "more" })).status).toBe(409);
   });
 

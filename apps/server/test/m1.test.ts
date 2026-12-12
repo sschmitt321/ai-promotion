@@ -17,7 +17,7 @@ type Writer = z.infer<typeof WriterOutput>;
 const S = (text: string, facts: string[] = [], needsFact = facts.length > 0) => ({ text, facts, needsFact, newParagraph: false });
 
 /** Writer replies come from a queue; the checker marks nothing unless told to. */
-function model(writes: Writer[], checker: (sentences: string) => z.infer<typeof CheckerOutput> = () => ({ sentences: [] })) {
+function model(writes: Writer[], checker: (user: string) => z.infer<typeof CheckerOutput> = () => ({ sentences: [] })) {
   return new ScriptedModel((req: ParseRequest<z.ZodType>) => {
     if (req.schema === WriterOutput) {
       const next = writes.shift();
@@ -96,7 +96,7 @@ describe("draft review", () => {
   it("flags banned phrases from the checker and over-long X posts", async () => {
     const long = "x".repeat(290);
     const m = model([{ title: null, sentences: [S("Guaranteed returns with USDC.", ["F-1"]), S(long)], missingFacts: [] }], () => ({
-      sentences: [{ index: 0, needsFact: true, bannedRule: "guaranteed returns" }],
+      sentences: [{ index: 0, needsFact: true, bannedRule: "guaranteed returns", drift: false, driftReason: null }],
     }));
     const t = await setup(m);
     await t.call("POST", `${t.base}/topics/${t.topic.id}/decision`, ALICE, { decision: "approve" });
@@ -276,5 +276,39 @@ describe("helpers", () => {
     expect(addUtm("see https://stableflow.ai/x and https://other.com", "stableflow.ai", "x")).toBe(
       "see https://stableflow.ai/x?utm_source=x&utm_medium=social and https://other.com",
     );
+  });
+});
+
+describe("missing facts", () => {
+  it("does not open the same missing-fact task twice", async () => {
+    const reply = { title: null, sentences: [S("Hello.")], missingFacts: ["Fee on Base", "fee on base "] };
+    const t = await setup(model([reply, { ...reply }]));
+    await t.call("POST", `${t.base}/topics/${t.topic.id}/decision`, ALICE, { decision: "approve" });
+    await t.call("POST", `${t.base}/topics/${t.topic.id}/drafts`, ALICE, { channel: "x", type: "short_post" });
+    await t.call("POST", `${t.base}/topics/${t.topic.id}/drafts`, ALICE, { channel: "x", type: "short_post" });
+    expect((await t.call("GET", `${t.base}/todo`, ALICE)).body.openTasks).toHaveLength(1);
+  });
+});
+
+describe("checker sees cited facts", () => {
+  it("warns about a sentence that drifts from the fact it cites, without blocking approval", async () => {
+    const m = model([{ title: null, sentences: [S("You pay only 0.1% in fees.", ["F-2"])], missingFacts: [] }], (user) => ({
+      sentences: user.includes("F-2: Fees are 0.1%") && user.includes("(cites F-2)") ? [{ index: 0, needsFact: true, bannedRule: null, drift: true, driftReason: "Says all fees; the fact is about one fee" }] : [],
+    }));
+    const t = await setup(m);
+    await t.call("POST", `${t.base}/topics/${t.topic.id}/decision`, ALICE, { decision: "approve" });
+    const d = (await t.call("POST", `${t.base}/topics/${t.topic.id}/drafts`, ALICE, { channel: "x", type: "short_post" })).body;
+    expect(d.checks.issues).toEqual([{ kind: "fact_mismatch", sentence: 0, message: "Says all fees; the fact is about one fee" }]);
+    expect((await t.call("POST", `${t.base}/drafts/${d.id}/approve`, ALICE, {})).status).toBe(200);
+  });
+});
+
+describe("fact import", () => {
+  it("does not duplicate facts when the same material is imported twice", async () => {
+    const splitter = new ScriptedModel(() => ({ facts: [{ statement: "Quillnote exports to PDF.", category: "product", sourceUrl: null }, { statement: "quillnote exports to pdf", category: "product", sourceUrl: null }] }));
+    const t = makeTestApp({ model: splitter });
+    const p = (await t.call("POST", "/api/projects", ADMIN, { name: "Q" })).body;
+    expect((await t.call("POST", `/api/projects/${p.id}/facts/import`, ADMIN, { text: "x" })).body).toHaveLength(1);
+    expect((await t.call("POST", `/api/projects/${p.id}/facts/import`, ADMIN, { text: "x" })).body).toHaveLength(0);
   });
 });

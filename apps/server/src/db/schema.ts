@@ -170,7 +170,7 @@ export type DraftSentence = { text: string; factIds: string[]; needsFact: boolea
 
 /** Result of the automatic checks on a draft (D-3, D-5, F-6). Empty issues = may be approved. */
 export type DraftCheck = {
-  issues: { kind: "missing_citation" | "invalid_citation" | "banned_phrase" | "channel_rule"; sentence?: number; message: string }[];
+  issues: { kind: "missing_citation" | "invalid_citation" | "fact_mismatch" | "banned_phrase" | "channel_rule"; sentence?: number; message: string }[];
   checkedAt: number;
 };
 

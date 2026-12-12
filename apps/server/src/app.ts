@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { authenticate, type AppEnv } from "./auth";
 import type { Db } from "./db/client";
-import type { ModelClient } from "./agents/model";
+import { MissingKeyError, ModelCallError, type ModelClient } from "./agents/model";
 import { contentRoutes } from "./routes/content";
 import { factRoutes } from "./routes/facts";
 import { projectRoutes } from "./routes/projects";
@@ -19,6 +19,8 @@ export function createApp(deps: AppDeps) {
 
   app.onError((err, c) => {
     if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
+    if (err instanceof MissingKeyError) return c.json({ error: err.message }, 400);
+    if (err instanceof ModelCallError) return c.json({ error: err.message }, 502);
     console.error(err);
     return c.json({ error: "internal error" }, 500);
   });

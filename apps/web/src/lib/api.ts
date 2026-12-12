@@ -71,3 +71,74 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   if (!res.ok) throw new ApiError(res.status, data?.error ?? res.statusText)
   return data as T
 }
+
+export type TopicStatus = "candidate" | "approved" | "writing" | "done" | "rejected" | "expired"
+export type Topic = {
+  id: string
+  title: string
+  sourceCategory: "internal" | "user_need" | "external_trend" | "performance"
+  contentType: string | null
+  angle: string | null
+  targetMetric: string | null
+  evidenceUrls: string[] | null
+  score: number | null
+  status: TopicStatus
+  createdBy: string
+  createdAt: number
+}
+export type DraftStatus = "generating" | "in_review" | "approved" | "scheduled" | "published" | "returned" | "deferred" | "awaiting_manual"
+export type DraftSentence = { text: string; factIds: string[]; needsFact: boolean; para?: boolean }
+export type DraftIssue = { kind: "missing_citation" | "invalid_citation" | "fact_mismatch" | "banned_phrase" | "channel_rule"; sentence?: number; message: string }
+export type Draft = {
+  id: string
+  topicId: string | null
+  channel: string
+  type: string
+  title: string | null
+  sentences: DraftSentence[]
+  meta: Record<string, string> | null
+  checks: { issues: DraftIssue[]; checkedAt: number } | null
+  returnReason: string | null
+  status: DraftStatus
+  scheduledAt: number | null
+  version: number
+  parentDraftId: string | null
+  createdAt: number
+  updatedAt: number
+}
+export type DraftDetail = Draft & {
+  facts: Fact[]
+  versions: { version: number; author: string; createdAt: number; sentences: DraftSentence[] }[]
+  children: { id: string; channel: string; status: DraftStatus; title: string | null }[]
+}
+export type Channel = { id: string; label: string; mode: "auto" | "manual"; types: string[]; packHints: string[] }
+export type PublicationStatus = "scheduled" | "sent" | "collecting" | "ended" | "withdrawn" | "failed"
+export type Publication = {
+  id: string
+  draftId: string
+  channel: string
+  scheduledAt: number
+  confirmedBy: string | null
+  title: string | null
+  body: string
+  externalUrl: string | null
+  lastError: string | null
+  sentAt: number | null
+  status: PublicationStatus
+  attempts: number
+  withdrawReason: string | null
+}
+export type ManualPack = {
+  publicationId: string
+  channel: string
+  channelLabel: string
+  title: string | null
+  body: string
+  target: Record<string, string>
+  hints: string[]
+  suggestedTime: number
+  status: PublicationStatus
+}
+export type Task = { id: string; type: "foundation_fix" | "missing_fact" | "correction" | "publish_failed"; title: string; status: string; relatedId: string | null; createdAt: number }
+export type Todo = { pendingFacts: Fact[]; candidateTopics: Topic[]; reviewDrafts: Draft[]; openTasks: Task[]; manualPosts: Draft[] }
+export type Connection = { id: string; adapter: string; enabled: boolean; hasCredentials: boolean; updatedAt: number }

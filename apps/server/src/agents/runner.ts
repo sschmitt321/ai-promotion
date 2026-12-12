@@ -4,7 +4,7 @@ import { writeLog } from "../services/audit";
 import { budgetState } from "../services/budget";
 import { getProject } from "../services/projects";
 import { conflict } from "../lib/errors";
-import { costUsd, DEFAULT_MODEL, type ModelClient } from "./model";
+import { costUsd, DEFAULT_MODEL, ModelCallError, type ModelClient } from "./model";
 
 export type AgentName = "collector" | "planner" | "writer" | "checker" | "monitor" | "fact_splitter";
 
@@ -36,7 +36,35 @@ export async function runAgent<T>(
   if (budget.exhausted) throw conflict("monthly budget exhausted; automatic generation is paused");
   const model = await modelFor(ctx, agent);
   const started = Date.now();
-  const out = await fn(model);
+  let out: Awaited<ReturnType<typeof fn>>;
+  try {
+    out = await fn(model);
+  } catch (e) {
+    // Failed runs are logged too, and whatever they spent is charged (P-9).
+    const spent = e instanceof ModelCallError ? e.spent : undefined;
+    const cost = spent ? costUsd(spent.model, spent.inputTokens, spent.outputTokens) : 0;
+    if (spent && cost > 0) {
+      await ctx.db.insert(usage).values({
+        projectId: ctx.projectId,
+        category: "model",
+        quantity: spent.inputTokens + spent.outputTokens,
+        amountUsd: cost,
+        note: `${agent}:${spent.model}:failed`,
+      });
+    }
+    await writeLog(ctx.db, {
+      projectId: ctx.projectId,
+      type: "agent_run",
+      actor: `agent:${agent}`,
+      action: `${trigger} failed`,
+      inputSummary: `${(e as Error).message}`.slice(0, 500),
+      outputIds: [],
+      model: spent?.model ?? model,
+      durationMs: Date.now() - started,
+      costUsd: cost,
+    });
+    throw e;
+  }
   const cost = costUsd(out.usedModel, out.inputTokens, out.outputTokens);
   await ctx.db.insert(usage).values({
     projectId: ctx.projectId,
