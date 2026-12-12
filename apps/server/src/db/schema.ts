@@ -25,10 +25,12 @@ export const DRAFT_TYPE = ["article", "short_post", "discussion", "announcement"
 export const DRAFT_STATUS = [
   "generating", "in_review", "approved", "scheduled", "published", "returned", "deferred", "awaiting_manual",
 ] as const;
-export const APPROVAL_TARGET = ["topic", "draft", "fact"] as const;
+export const APPROVAL_TARGET = ["topic", "draft", "fact", "report"] as const;
 export const APPROVAL_ACTION = ["approve", "approve_with_edits", "return", "reject", "verify", "invalidate", "merge"] as const;
 export const PUBLICATION_STATUS = ["scheduled", "sent", "collecting", "ended", "withdrawn", "failed"] as const;
-export const TASK_TYPE = ["foundation_fix", "missing_fact", "correction", "publish_failed", "signal_alert", "trend_topic", "source_failed"] as const;
+export const TASK_TYPE = ["foundation_fix", "missing_fact", "correction", "publish_failed", "signal_alert", "trend_topic", "source_failed", "page_changed", "check_failed"] as const;
+export const MONITOR_KIND = ["site_check", "citation_test", "channel_metrics", "third_party", "search_stats", "weekly_report"] as const;
+export const CHECK_STATUS = ["pass", "warn", "fail"] as const;
 export const TASK_STATUS = ["open", "in_progress", "done"] as const;
 export const USAGE_CATEGORY = ["model", "channel_api"] as const;
 export const LOG_TYPE = ["agent_run", "admin_action"] as const;
@@ -52,6 +54,12 @@ export const projects = sqliteTable("projects", {
   scoreWeights: text("score_weights", { mode: "json" }).$type<Record<string, number>>(),
   /** When the planner last ran for this project (daily, T-7 trends run sooner). */
   lastPlannedAt: integer("last_planned_at"),
+  /** H-6: third-party pages to watch, e.g. [{"label":"DefiLlama","url":"https://...","expect":"StableFlow"}]. */
+  watchPages: text("watch_pages", { mode: "json" }).$type<{ label: string; url: string; expect?: string | null }[]>(),
+  /** Last run of the daily site checks, weekly citation test and weekly report. */
+  lastCheckedAt: integer("last_checked_at"),
+  lastCitedAt: integer("last_cited_at"),
+  lastReportAt: integer("last_report_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -296,11 +304,16 @@ export const publications = sqliteTable("publications", {
 export const monitorResults = sqliteTable("monitor_results", {
   id: id(),
   projectId: projectRef(),
-  kind: text("kind", { enum: ["site_check", "citation_test", "channel_metrics"] }).notNull(),
+  kind: text("kind", { enum: MONITOR_KIND }).notNull(),
+  /** Check key, question, publication id, page URL or ISO week, depending on kind. */
   subject: text("subject").notNull(),
+  status: text("status", { enum: CHECK_STATUS }),
+  /** Short human-readable result (H-2). */
+  summary: text("summary"),
+  publicationId: text("publication_id").references(() => publications.id),
   result: text("result", { mode: "json" }).$type<unknown>(),
   createdAt: createdAt(),
-});
+}, (t) => [index("monitor_project_kind").on(t.projectId, t.kind, t.createdAt)]);
 
 // ---------- 12. 任务 ----------
 export const tasks = sqliteTable("tasks", {

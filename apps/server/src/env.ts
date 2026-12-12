@@ -16,4 +16,6 @@ export type Env = {
   DEFAULT_MODEL?: string;
   /** 32 random bytes, base64. Encrypts channel credentials (S-2). */
   MASTER_KEY?: string;
+  /** Price per post read through the X API, for the project budget. Check it in the X developer portal. */
+  X_READ_USD?: string;
 };

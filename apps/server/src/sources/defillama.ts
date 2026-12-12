@@ -37,11 +37,19 @@ export const defillama: SourceDef = {
       label = metric === "fees" ? "24h fees" : "24h volume";
     } else throw new Error(`unknown metric ${metric}`);
 
+    // E-1 cards read the latest value and the one from about a week before.
+    const rolled = now - Number(cursor?.weekAt ?? 0) >= 7 * DAY;
+    const card = {
+      current: value,
+      currentAt: now,
+      weekAgo: rolled ? (typeof cursor?.current === "number" ? cursor.current : null) : (cursor?.weekAgo ?? null),
+      weekAt: rolled ? now : cursor?.weekAt,
+    };
     const last = typeof cursor?.value === "number" ? (cursor.value as number) : null;
     const lastAt = typeof cursor?.at === "number" ? (cursor.at as number) : 0;
     const change = last ? (value - last) / last : null;
     const weekly = now - lastAt >= 7 * DAY;
-    if (last !== null && !weekly && change !== null && Math.abs(change) < threshold) return { signals: [], cursor };
+    if (last !== null && !weekly && change !== null && Math.abs(change) < threshold) return { signals: [], cursor: { ...cursor, ...card } };
     const day = new Date(now).toISOString().slice(0, 10);
     const delta = change === null ? "" : ` (${change >= 0 ? "+" : ""}${(change * 100).toFixed(1)}% since ${new Date(lastAt).toISOString().slice(0, 10)})`;
     return {
@@ -55,7 +63,7 @@ export const defillama: SourceDef = {
           detail: JSON.stringify({ metric, value, previous: last }),
         },
       ],
-      cursor: { value, at: now },
+      cursor: { value, at: now, ...card },
     };
   },
 };

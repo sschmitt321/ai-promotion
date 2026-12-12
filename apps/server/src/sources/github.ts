@@ -1,4 +1,4 @@
-import { clip, getJson, HOUR, type SignalInput, type SourceDef } from "./types";
+import { DAY, clip, getJson, HOUR, type SignalInput, type SourceDef } from "./types";
 
 type Release = { id: number; name: string | null; tag_name: string; html_url: string; body: string | null; published_at: string | null; draft: boolean };
 type Pull = { number: number; title: string; html_url: string; body: string | null; merged_at: string | null };
@@ -49,6 +49,18 @@ export const github: SourceDef = {
       ...releases.filter((r) => !r.draft && Date.parse(r.published_at ?? "") > since).map((r) => releaseSignal(repo, r)),
       ...pulls.filter((p) => p.merged_at && Date.parse(p.merged_at) > since).map((p) => pullSignal(repo, p)),
     ];
-    return { signals, cursor: { since: now - HOUR } };
+    // E-1: star count for the results page, with the value from about a week before.
+    const info = await getJson<{ stargazers_count?: number }>(fetch, base, headers).catch(() => null);
+    const stars = info?.stargazers_count ?? (cursor?.stars as number | undefined) ?? null;
+    const rolled = now - Number(cursor?.starsWeekAt ?? 0) >= 7 * DAY;
+    return {
+      signals,
+      cursor: {
+        since: now - HOUR,
+        stars,
+        starsWeekAgo: rolled ? (cursor?.stars ?? null) : (cursor?.starsWeekAgo ?? null),
+        starsWeekAt: rolled ? now : cursor?.starsWeekAt,
+      },
+    };
   },
 };

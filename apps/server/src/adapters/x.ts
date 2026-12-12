@@ -2,7 +2,7 @@
  * X (Twitter) API v2 with OAuth 1.0a user context, which does not expire and suits a
  * project account. Credentials come decrypted from the publisher only.
  */
-import type { PublishAdapter, PublishRequest, PublishResult } from "./types";
+import type { PostMetrics, PublishAdapter, PublishRequest, PublishResult } from "./types";
 
 export type XCredentials = { apiKey: string; apiSecret: string; accessToken: string; accessSecret: string };
 
@@ -72,6 +72,32 @@ export class XAdapter implements PublishAdapter {
 
   async remove(externalId: string) {
     await this.call("DELETE", `https://api.x.com/2/tweets/${externalId}`);
+  }
+
+  /** Owned posts under 30 days old also report link clicks; older ones fall back to public numbers. */
+  async metrics(externalIds: string[]): Promise<Record<string, PostMetrics>> {
+    const out: Record<string, PostMetrics> = {};
+    for (let i = 0; i < externalIds.length; i += 100) {
+      const ids = externalIds.slice(i, i + 100).join(",");
+      type Tweet = { id: string; public_metrics?: Record<string, number>; non_public_metrics?: Record<string, number> };
+      let data: Tweet[] | undefined;
+      try {
+        data = ((await this.call("GET", `https://api.x.com/2/tweets?ids=${ids}&tweet.fields=public_metrics,non_public_metrics`)) as { data?: Tweet[] }).data;
+      } catch {
+        data = ((await this.call("GET", `https://api.x.com/2/tweets?ids=${ids}&tweet.fields=public_metrics`)) as { data?: Tweet[] }).data;
+      }
+      for (const t of data ?? []) {
+        const pm = t.public_metrics ?? {};
+        const np = t.non_public_metrics ?? {};
+        out[t.id] = {
+          impressions: pm.impression_count ?? np.impression_count ?? null,
+          clicks: np.url_link_clicks ?? null,
+          engagements: (pm.like_count ?? 0) + (pm.retweet_count ?? 0) + (pm.reply_count ?? 0) + (pm.quote_count ?? 0) + (pm.bookmark_count ?? 0),
+          raw: { ...pm, ...np },
+        };
+      }
+    }
+    return out;
   }
 
   async test() {

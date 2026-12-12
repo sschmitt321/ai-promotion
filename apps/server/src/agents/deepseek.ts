@@ -83,3 +83,50 @@ export class DeepSeekModelClient implements ModelClient {
     throw new ModelCallError(`model output did not match the schema: ${lastError}`, { model, inputTokens, outputTokens });
   }
 }
+
+export type WebAnswer = { answer: string; sources: { title: string; url: string | null; cited: boolean }[]; model: string; inputTokens: number; outputTokens: number };
+type WebSource = { title?: string; url?: string };
+type WebResponse = {
+  model: string;
+  choices: {
+    message: {
+      content: string | null;
+      annotations?: { type: string; url?: string; title?: string }[];
+      server_tool_calls?: { calls?: { sources?: WebSource[] }[] }[];
+    };
+    finish_reason: string;
+  }[];
+  usage?: { prompt_tokens: number; completion_tokens: number };
+};
+
+export const WEB_MODEL = "deepseek-flash";
+
+/**
+ * H-4: ask a plain question with DeepSeek's server-side web search, the way a user would
+ * (https://api-docs.deepseek.com/guides/web_tools). Web tools need deepseek-flash and plain
+ * text output. Cited URLs come from annotations; searched pages from server_tool_calls.
+ */
+export async function deepseekWebAnswer(apiKey: string, question: string, fetchImpl: typeof fetch = (i, init) => fetch(i, init)): Promise<WebAnswer> {
+  const res = await fetchImpl(`${BASE_URL}/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: WEB_MODEL,
+      messages: [{ role: "user", content: question }],
+      tools: [{ type: "deepseek_web_search" }, { type: "deepseek_read_url" }],
+      thinking: { type: "disabled" },
+      max_tokens: 4000,
+    }),
+  });
+  if (!res.ok) throw new ModelCallError(`DeepSeek ${res.status}: ${(await res.text()).slice(0, 300)}`, { model: WEB_MODEL, inputTokens: 0, outputTokens: 0 });
+  const data = (await res.json()) as WebResponse;
+  const spent = { model: data.model ?? WEB_MODEL, inputTokens: data.usage?.prompt_tokens ?? 0, outputTokens: data.usage?.completion_tokens ?? 0 };
+  const msg = data.choices[0]?.message;
+  const answer = msg?.content?.trim() ?? "";
+  if (!answer) throw new ModelCallError("empty answer", spent);
+  const seen = new Map<string, { title: string; url: string | null; cited: boolean }>();
+  for (const a of msg?.annotations ?? []) if (a.type === "url_citation" && a.url && !seen.has(a.url)) seen.set(a.url, { title: a.title ?? a.url, url: a.url, cited: true });
+  // Pages it searched but did not cite are kept after the cited ones.
+  for (const step of msg?.server_tool_calls ?? []) for (const c of step.calls ?? []) for (const s of c.sources ?? []) if (s.url && !seen.has(s.url)) seen.set(s.url, { title: s.title ?? s.url, url: s.url, cited: false });
+  return { answer, sources: [...seen.values()], ...spent };
+}
