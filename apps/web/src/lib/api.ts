@@ -15,6 +15,11 @@ export type Project = {
   contentMix: Record<MixCategory, number> | null
   scoreWeights: ScoreParts | null
   lastPlannedAt: number | null
+  watchPages: WatchPage[] | null
+  metrics: MetricDef[] | null
+  lastCheckedAt: number | null
+  lastCitedAt: number | null
+  lastReportAt: number | null
   createdAt: number
   budget?: { spent: number; limit: number | null; ratio: number; warn: boolean; exhausted: boolean }
 }
@@ -149,7 +154,73 @@ export type ManualPack = {
   suggestedTime: number
   status: PublicationStatus
 }
-export type Task = { id: string; type: "foundation_fix" | "missing_fact" | "correction" | "publish_failed" | "signal_alert" | "trend_topic" | "source_failed"; title: string; status: string; relatedId: string | null; createdAt: number }
+export type TaskType = "foundation_fix" | "missing_fact" | "correction" | "publish_failed" | "signal_alert" | "trend_topic" | "source_failed" | "page_changed" | "check_failed"
+export type Task = { id: string; type: TaskType; title: string; status: "open" | "in_progress" | "done"; owner: string | null; relatedId: string | null; createdAt: number; updatedAt: number }
+
+// ---------- M3: site health, citations, results, reports ----------
+export type CheckStatus = "pass" | "warn" | "fail"
+export type MonitorResult<R = unknown> = { id: string; kind: string; subject: string; status: CheckStatus | null; summary: string | null; publicationId: string | null; result: R; createdAt: number }
+export type Health = {
+  checks: { key: string; label: string; latest: MonitorResult<Record<string, unknown> | null> | null }[]
+  pages: MonitorResult<{ label: string; found: boolean | null; httpStatus: number }>[]
+  foundation: Task[]
+}
+export type SearchStats = { start: string; end: string; pagesWithImpressions: number; nonBrandImpressions: number; nonBrandClicks: number; brandImpressions: number }
+export type CitationResult = {
+  runId: string
+  provider: string
+  model?: string
+  answer?: string
+  sources?: { title: string; url: string | null; cited: boolean; ours: boolean }[]
+  ourSiteCited?: boolean
+  mentioned?: boolean
+  accurate?: boolean | null
+  errors?: { claim: string; correction: string; fact: string | null }[]
+  error?: boolean
+}
+export type CitationRuns = { provider: { id: string; label: string }; runs: { runId: string; at: number; results: MonitorResult<CitationResult>[] }[] }
+export type MetricCard = { key: string; label: string; value: number | null; previous: number | null; unit?: "usd" | "percent"; exact: boolean; note?: string }
+export type ContentRow = {
+  publicationId: string
+  channel: string
+  sentAt: number | null
+  url: string | null
+  status: string
+  title: string
+  draftType: string
+  topicId: string | null
+  topicTitle: string | null
+  sourceCategory: string | null
+  mixCategory: string | null
+  impressions: number | null
+  clicks: number | null
+  engagements: number | null
+  measuredAt: number | null
+}
+export type Breakdown = { key: string; posts: number; impressions: number; clicks: number; engagements: number; measured: number }
+export type Results = { cards: MetricCard[]; rows: ContentRow[]; bySource: Breakdown[]; byType: Breakdown[]; byChannel: Breakdown[] }
+export type PostMetrics = { at: number; impressions: number | null; clicks: number | null; engagements: number; raw: Record<string, number> }
+export type Trace = {
+  publication: { id: string; channel: string; body: string; title: string | null; externalUrl: string | null; sentAt: number | null; status: string }
+  metrics: PostMetrics[]
+  draft: { id: string; type: string; channel: string; title: string | null; sentences: { text: string; factIds: string[] }[]; version: number } | null
+  topic: Topic | null
+  signals: Evidence[]
+  facts: { id: string; seq: number; statement: string; status: string; sourceUrl: string | null; sentences: number[] }[]
+}
+export type ScoreWeights = { relevance: number; demand: number; timeliness: number; coverage: number }
+export type WeeklyReport = {
+  period: { start: number; end: number }
+  stats: { published: number; previousPublished: number; impressions: number; previousImpressions: number; engagements: number; previousEngagements: number }
+  best: ContentRow[]
+  worst: ContentRow[]
+  bySource: Breakdown[]
+  narrative: { summary: string; wins: string[]; issues: string[]; nextTopics: { topic: string | null; title: string; why: string }[] }
+  suggestion: (ScoreWeights & { reason: string; status: "pending" | "applied" | "dismissed"; decidedBy?: string }) | null
+  weightsBefore: ScoreWeights | null
+}
+export type WatchPage = { label: string; url: string; expect?: string | null }
+export type MetricDef = { key: "tvl" | "github_stars" | "manual"; label?: string; value?: number | null }
 export type Todo = { pendingFacts: Fact[]; candidateTopics: Topic[]; reviewDrafts: Draft[]; openTasks: Task[]; manualPosts: Draft[] }
 export type Connection = {
   id: string

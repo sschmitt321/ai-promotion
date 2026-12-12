@@ -1,13 +1,13 @@
 import * as React from "react"
 
-import { Button, Card, StatusBadge, TextArea, TextField } from "@/components/gaps/primitives"
+import { Button, Card, SelectField, StatusBadge, TextArea, TextField } from "@/components/gaps/primitives"
 import { AsyncButton } from "@/components/ui/async-button"
 import { attempt } from "@/lib/run"
 import { LoadError, PageHeader } from "@/components/page"
 import { ProjectStatusBadge } from "@/components/status"
 import { HoldButton } from "@/components/ui/hold-button"
 import { toast } from "@/components/ui/toast-stack"
-import { api, type Connection, type Me, type Member, type MixCategory, type ScoreParts, type SourceDef, type Project, type ProjectStatus } from "@/lib/api"
+import { api, type Connection, type Me, type Member, type MixCategory, type ScoreParts, type SourceDef, type Project, type WatchPage, type MetricDef, type ProjectStatus } from "@/lib/api"
 import { formatTime, useLoad } from "@/lib/hooks"
 import { useI18n } from "@/i18n"
 
@@ -124,6 +124,8 @@ export function SettingsPage({ projectId, me, onChanged }: { projectId: string; 
       <ConnectionsCard projectId={projectId} isAdmin={me.isAdmin} />
       <SourcesCard projectId={projectId} isAdmin={me.isAdmin} />
       {p ? <WeightsCard project={p} isAdmin={me.isAdmin} onSaved={() => project.reload()} /> : null}
+      {p ? <MetricCardsCard key={`m-${p.id}`} project={p} isAdmin={me.isAdmin} onSaved={() => project.reload()} /> : null}
+      {p ? <WatchPagesCard key={`w-${p.id}`} project={p} isAdmin={me.isAdmin} onSaved={() => project.reload()} /> : null}
     </div>
   )
 }
@@ -375,6 +377,94 @@ function WeightsCard({ project, isAdmin, onSaved }: { project: Project; isAdmin:
               const r = await attempt(() => api(`/projects/${project.id}`, { method: "PATCH", body: { contentMix: num(mix), scoreWeights: num(weights) } }))
               if (!r) throw new Error("failed")
               await attempt(() => api(`/projects/${project.id}/topics/rescore`, { method: "POST" }), t("weights.saved"))
+              onSaved()
+            }}
+          >
+            {t("common.save")}
+          </AsyncButton>
+        </div>
+      ) : null}
+    </Card>
+  )
+}
+
+function WatchPagesCard({ project, isAdmin, onSaved }: { project: Project; isAdmin: boolean; onSaved: () => void }) {
+  const { t } = useI18n()
+  const [rows, setRows] = React.useState<WatchPage[]>(() => project.watchPages ?? [])
+  const set = (i: number, patch: Partial<WatchPage>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+  return (
+    <Card className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-semibold">{t("watch.title")}</h2>
+        <p className="text-sm text-muted-foreground">{t("watch.desc")}</p>
+      </div>
+      {rows.map((r, i) => (
+        <div key={i} className="grid items-end gap-2 sm:grid-cols-[10rem_1fr_1fr_auto]">
+          <TextField label={t("watch.label")} value={r.label} disabled={!isAdmin} onChange={(e) => set(i, { label: e.target.value })} />
+          <TextField label={t("watch.url")} type="url" value={r.url} disabled={!isAdmin} onChange={(e) => set(i, { url: e.target.value })} />
+          <TextField label={t("watch.expect")} value={r.expect ?? ""} disabled={!isAdmin} onChange={(e) => set(i, { expect: e.target.value || null })} />
+          {isAdmin ? (
+            <Button variant="ghost" onClick={() => setRows((x) => x.filter((_, j) => j !== i))}>
+              {t("watch.remove")}
+            </Button>
+          ) : null}
+        </div>
+      ))}
+      {isAdmin ? (
+        <div className="flex justify-between gap-2">
+          <Button onClick={() => setRows((r) => [...r, { label: "", url: "", expect: null }])}>{t("watch.add")}</Button>
+          <AsyncButton
+            onClick={async () => {
+              const watchPages = rows.filter((r) => r.label.trim() && r.url.trim())
+              const r = await attempt(() => api(`/projects/${project.id}`, { method: "PATCH", body: { watchPages } }))
+              if (!r) throw new Error("failed")
+              toast(t("watch.saved"), { type: "success" })
+              onSaved()
+            }}
+          >
+            {t("common.save")}
+          </AsyncButton>
+        </div>
+      ) : null}
+    </Card>
+  )
+}
+
+function MetricCardsCard({ project, isAdmin, onSaved }: { project: Project; isAdmin: boolean; onSaved: () => void }) {
+  const { t } = useI18n()
+  const [rows, setRows] = React.useState<MetricDef[]>(() => project.metrics ?? [])
+  const set = (i: number, patch: Partial<MetricDef>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)))
+  const kinds = (["tvl", "github_stars", "manual"] as const).map((k) => ({ value: k, label: t(`metrics.${k}`) }))
+  return (
+    <Card className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 className="font-semibold">{t("metrics.title")}</h2>
+        <p className="text-sm text-muted-foreground">{t("metrics.desc")}</p>
+      </div>
+      {rows.map((r, i) => (
+        <div key={i} className="grid items-end gap-2 sm:grid-cols-[12rem_1fr_10rem_auto]">
+          <SelectField label="Type" options={kinds} value={r.key} disabled={!isAdmin} onChange={(e) => set(i, { key: e.target.value as MetricDef["key"] })} />
+          <TextField label={t("metrics.label")} value={r.label ?? ""} disabled={!isAdmin} onChange={(e) => set(i, { label: e.target.value || undefined })} />
+          {r.key === "manual" ? (
+            <TextField label={t("metrics.value")} type="number" value={r.value ?? ""} disabled={!isAdmin} onChange={(e) => set(i, { value: e.target.value === "" ? null : Number(e.target.value) })} />
+          ) : (
+            <span />
+          )}
+          {isAdmin ? (
+            <Button variant="ghost" onClick={() => setRows((x) => x.filter((_, j) => j !== i))}>
+              {t("watch.remove")}
+            </Button>
+          ) : null}
+        </div>
+      ))}
+      {isAdmin ? (
+        <div className="flex justify-between gap-2">
+          <Button onClick={() => setRows((r) => [...r, { key: "tvl" }])}>{t("metrics.add")}</Button>
+          <AsyncButton
+            onClick={async () => {
+              const r = await attempt(() => api(`/projects/${project.id}`, { method: "PATCH", body: { metrics: rows } }))
+              if (!r) throw new Error("failed")
+              toast(t("metrics.saved"), { type: "success" })
               onSaved()
             }}
           >
