@@ -216,6 +216,24 @@ describe("results", () => {
     expect(trace.metrics.at(-1)).toMatchObject({ engagements: 28, raw: { points: 25, comments: 3 } });
   });
 
+  it("reads X numbers through twitterapi.io and charges them to the budget", async () => {
+    const t = await setup();
+    t.env.TWITTERAPI_IO_KEY = "tk";
+    const now = Date.parse("2026-12-12T00:00:00Z");
+    const { pub } = await seedPost(t, { channel: "x", externalId: "1867", url: "https://x.com/i/web/status/1867", sentAt: now - 2 * HOUR });
+    const calls: { url: string; init?: RequestInit }[] = [];
+    const f = (async (u: string, init?: RequestInit) => {
+      calls.push({ url: String(u), init });
+      return new Response(JSON.stringify({ status: "success", tweets: [{ id: "1867", viewCount: 1500, likeCount: 20, retweetCount: 3, replyCount: 4, quoteCount: 1, bookmarkCount: 2 }] }));
+    }) as unknown as typeof fetch;
+    expect((await collectMetricsDue(t.db, t.env, { fetch: f }, now)).stored).toBe(1);
+    expect(calls[0]!.url).toBe("https://api.twitterapi.io/twitter/tweets?tweet_ids=1867");
+    expect(calls[0]!.init?.headers).toMatchObject({ "X-API-Key": "tk" });
+    const trace = (await t.call("GET", `${t.base}/results/${pub.id}`, ALICE)).body;
+    expect(trace.metrics[0]).toMatchObject({ impressions: 1500, clicks: null, engagements: 30 });
+    expect(t.raw.prepare("select quantity, amount_usd, note from usage where category = 'channel_api'").get()).toEqual({ quantity: 1, amount_usd: 0.00015, note: "twitterapi.io" });
+  });
+
   it("lists posts with their topic source, totals them three ways, and traces a post to its facts", async () => {
     const t = await setup();
     const now = Date.now();

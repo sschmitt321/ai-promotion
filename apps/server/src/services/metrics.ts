@@ -1,15 +1,15 @@
 /**
  * Channel numbers after publishing (PRD §7.2, §8 监测 "发布后定时取数"). Samples each post at
- * 1 h, 1 day, 3 days, 7 days and 14 days, then marks it ended. Auto channels read through
- * their adapter; manual Reddit and HN posts read public numbers from the pasted link.
+ * 1 h, 1 day, 3 days, 7 days and 14 days, then marks it ended. X numbers come from
+ * twitterapi.io; manual Reddit and HN posts read public numbers from the pasted link.
  */
 import { and, eq, gte, inArray } from "drizzle-orm";
+import { TWITTERAPI_USD_PER_ID, twitterapiMetrics } from "../adapters/twitterapi";
 import type { PostMetrics } from "../adapters/types";
 import type { Db } from "../db/client";
 import { monitorResults, projects, publications, usage } from "../db/schema";
 import type { Env } from "../env";
 import { writeLog } from "./audit";
-import { adapterFor } from "./connections";
 
 const HOUR = 3600_000;
 export const SAMPLE_AT = [HOUR, 24 * HOUR, 72 * HOUR, 7 * 24 * HOUR, 14 * 24 * HOUR];
@@ -72,12 +72,10 @@ export async function collectMetricsDue(db: Db, env: Env, deps: { fetch?: typeof
     let numbers: Record<string, PostMetrics | null> = {};
     try {
       if (channel === "x") {
-        const adapter = await adapterFor(db, env, projectId, channel);
-        const ids = pubs.map((p) => p.externalId).filter((x): x is string => !!x);
-        const byExt = (await adapter.metrics?.(ids)) ?? {};
+        const ids = pubs.map((p) => p.externalId).filter((x): x is string => !!x && !x.startsWith("dry-"));
+        const byExt = ids.length && env.TWITTERAPI_IO_KEY ? await twitterapiMetrics(env.TWITTERAPI_IO_KEY, ids, f) : {};
         numbers = Object.fromEntries(pubs.map((p) => [p.id, p.externalId ? (byExt[p.externalId] ?? null) : null]));
-        const price = Number(env.X_READ_USD ?? 0);
-        await db.insert(usage).values({ projectId, category: "channel_api", quantity: ids.length, amountUsd: price * ids.length, note: "x.metrics" });
+        if (ids.length && env.TWITTERAPI_IO_KEY) await db.insert(usage).values({ projectId, category: "channel_api", quantity: ids.length, amountUsd: TWITTERAPI_USD_PER_ID * ids.length, note: "twitterapi.io" });
       } else {
         for (const p of pubs) numbers[p.id] = p.externalUrl ? await publicMetrics(f, p.externalUrl).catch(() => null) : null;
       }

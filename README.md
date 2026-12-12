@@ -102,7 +102,7 @@ freeui 缺少的基础组件暂时放在 `apps/web/src/components/gaps`，补进
 - **第三方页面**：在 设置 → Watched pages 里添加，每天和站点检查一起跑。页面状态、应出现的文字或正文变化（数字变化不算）时开待办。
 - **搜索周数据**：用 M2 里配置的 Search Console 连接。"Pages in search" 是一周内有曝光的页面数（Search Console 没有收录数接口）；品牌词按项目名和域名判断。
 - **AI 引用测试**：每周一用 Lists 页的问题去问 DeepSeek，开启联网搜索（`deepseek-flash` 加 `deepseek_web_search`、`deepseek_read_url` 两个工具），再调一次模型把回答和已核实事实对比，说错的地方开"需纠正"待办。用的是 `DEEPSEEK_API_KEY`。
-- **渠道数据**：发出后第 1 小时、第 1、3、7、14 天各取一次。X 走 API（读取单价填 `X_READ_USD`，会计入预算）；Reddit 和 HN 读公开数字。
+- **渠道数据**：发出后第 1 小时、第 1、3、7、14 天各取一次。X 的数据通过 twitterapi.io 读取（`wrangler secret put TWITTERAPI_IO_KEY`，每条 $0.00015，计入预算），发帖仍走官方 API；Reddit 和 HN 读公开数字。
 - **周报**：每周一 9 点（项目时区）自动生成，也可以在 Results 页手动生成。周报里的权重调整建议要审批人点"Apply"才会生效。
 
 ## 安全约定
