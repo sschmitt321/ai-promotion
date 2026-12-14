@@ -7,6 +7,8 @@ import type { Ask } from "./services/citations";
 import { contentRoutes } from "./routes/content";
 import { factRoutes } from "./routes/facts";
 import { hookRoutes } from "./routes/hooks";
+import { handleMcp } from "./mcp";
+import { tokenRoutes } from "./routes/tokens";
 import { monitorRoutes, type MonitorVars } from "./routes/monitor";
 import { projectRoutes } from "./routes/projects";
 import { signalRoutes } from "./routes/signals";
@@ -56,6 +58,7 @@ export function createApp(deps: AppDeps) {
     const u = c.get("user");
     return c.json({ email: u.email, isAdmin: u.isAdmin, approverOf: [...u.approverOf] });
   });
+  api.route("/tokens", tokenRoutes);
   api.route("/projects", projectRoutes);
   api.route("/projects/:pid", factRoutes);
   api.route("/projects/:pid", signalRoutes);
@@ -63,5 +66,18 @@ export function createApp(deps: AppDeps) {
   api.route("/projects/:pid", contentRoutes);
 
   app.route("/api", api);
+
+  // MCP for local agents. It authenticates with personal access tokens only, so in
+  // production Access needs a bypass rule for /mcp (see README).
+  app.post("/mcp", (c) => {
+    let ctx: typeof c.executionCtx | undefined;
+    try {
+      ctx = c.executionCtx;
+    } catch {
+      // Tests have no execution context.
+    }
+    return handleMcp(c.req.raw, c.env, deps.db(c.env), (r) => Promise.resolve(app.fetch(r, c.env, ctx)));
+  });
+  app.on(["GET", "DELETE"], "/mcp", (c) => c.json({ error: "this server answers POST only (stateless Streamable HTTP)" }, 405));
   return app;
 }

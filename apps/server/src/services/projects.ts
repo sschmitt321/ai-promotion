@@ -1,5 +1,5 @@
 import { and, count, eq, inArray } from "drizzle-orm";
-import type { CurrentUser } from "../auth";
+import { visibleProjects, type CurrentUser } from "../auth";
 import type { Db } from "../db/client";
 import { connections, facts, members, PROJECT_STATUS, projects } from "../db/schema";
 import { badRequest, conflict, notFound } from "../lib/errors";
@@ -17,10 +17,11 @@ const TRANSITIONS: Record<ProjectStatus, ProjectStatus[]> = {
 };
 
 export async function listProjects(db: Db, user: CurrentUser) {
-  if (user.isAdmin) return db.select().from(projects).orderBy(projects.createdAt);
-  // P-10: approvers only see projects they are assigned to.
-  if (user.approverOf.size === 0) return [];
-  return db.select().from(projects).where(inArray(projects.id, [...user.approverOf])).orderBy(projects.createdAt);
+  // P-10: approvers only see projects they are assigned to; a token may narrow that further.
+  const visible = visibleProjects(user);
+  if (!visible) return db.select().from(projects).orderBy(projects.createdAt);
+  if (visible.size === 0) return [];
+  return db.select().from(projects).where(inArray(projects.id, [...visible])).orderBy(projects.createdAt);
 }
 
 export async function getProject(db: Db, id: string) {

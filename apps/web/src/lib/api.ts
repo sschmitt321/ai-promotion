@@ -270,3 +270,6 @@ export type SetupTemplate = {
   bannedTopics: string[]
   metrics: MetricDef[]
 }
+
+/** Personal access token for local agents (the secret is only returned once, on create). */
+export type ApiToken = { id: string; email: string; name: string; prefix: string; projectIds: string[] | null; allowApprovals: boolean; lastUsedAt: number | null; createdAt: number }

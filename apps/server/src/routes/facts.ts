@@ -2,7 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { requireProjectAccess, type AppEnv } from "../auth";
+import { requireApprovalRight, requireProjectAccess, type AppEnv } from "../auth";
 import { FACT_STATUS, LIST_ITEM_TYPE, logs } from "../db/schema";
 import type { ModelClient } from "../agents/model";
 import { modelClientFor } from "../agents/providers";
@@ -43,6 +43,7 @@ export const factRoutes = new Hono<FactRouteEnv>()
   )
   .post("/facts", zValidator("json", NewFact.extend({ verify: z.boolean().default(false) })), async (c) => {
     const { verify, ...fact } = c.req.valid("json");
+    if (verify) requireApprovalRight(c.get("user"));
     const [row] = await createFacts(c.get("db"), c.req.param("pid")!, c.get("user").email, [fact], { verify });
     return c.json(row, 201);
   })

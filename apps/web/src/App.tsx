@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toast-stack"
 import { ApiError, api, devUser, type Me, type Project } from "@/lib/api"
 import { useHashRoute, useLoad } from "@/lib/hooks"
 import { useI18n } from "@/i18n"
+import { AgentsPage } from "@/pages/Agents"
 import { DevLogin } from "@/pages/DevLogin"
 import { FactsPage } from "@/pages/Facts"
 import { HealthPage } from "@/pages/Health"
@@ -41,6 +42,7 @@ const ICONS = {
   logs: "M8 4.5V8l2.5 1.5M13.5 8a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0Z",
   results: "M3 13V8M6.5 13V4M10 13V9.5M13.5 13V6",
   setup: "M3 8.5 6.5 12 13 4.5",
+  agents: "M5.5 6.5 3 9l2.5 2.5M10.5 6.5 13 9l-2.5 2.5M9 4.5 7 13.5",
   health: "M8 13.5s-5.5-3.2-5.5-7A3 3 0 0 1 8 4.8a3 3 0 0 1 5.5 1.7c0 3.8-5.5 7-5.5 7Z",
 }
 
@@ -60,7 +62,12 @@ export function App() {
   const project = projects.data?.find((p) => p.id === route.projectId)
   const base = project ? `#/p/${project.id}` : ""
   const nav: NavGroup[] = [
-    { items: [{ label: t("nav.projects"), href: "#/", icon: <Glyph d={ICONS.projects} /> }] },
+    {
+      items: [
+        { label: t("nav.projects"), href: "#/", icon: <Glyph d={ICONS.projects} /> },
+        { label: t("nav.agents"), href: "#/agents", icon: <Glyph d={ICONS.agents} /> },
+      ],
+    },
     ...(project
       ? [
           {
@@ -88,7 +95,8 @@ export function App() {
         ]
       : []),
   ]
-  const current = project ? `${base}/${route.page}` : "#/"
+  const onAgents = !project && route.hash.startsWith("#/agents")
+  const current = project ? `${base}/${route.page}` : onAgents ? "#/agents" : "#/"
 
   const switcher =
     projects.data && projects.data.length > 1 ? (
@@ -108,7 +116,9 @@ export function App() {
     ) : null
 
   let page: React.ReactNode
-  if (!project) {
+  if (onAgents) {
+    page = <AgentsPage projects={projects.data ?? []} />
+  } else if (!project) {
     page = <ProjectsPage me={me.data} onChanged={projects.reload} />
   } else {
     const pid = project.id
