@@ -17,12 +17,36 @@ export function AgentsPage({ projects }: { projects: Project[] }) {
   const [fresh, setFresh] = React.useState<string | null>(null)
   const url = `${location.origin}/mcp`
   const name = (id: string) => projects.find((p) => p.id === id)?.name ?? id.slice(0, 8)
+  // Cloudflare Access service token: lets the agent through Access without opening /mcp to everyone.
+  // Typed here only to fill the snippets; never sent to the server.
+  const [cfId, setCfId] = React.useState("")
+  const [cfSecret, setCfSecret] = React.useState("")
+  const bearer = `Bearer ${fresh ?? "aip_..."}`
+  const accessHeaders = cfId || cfSecret ? [`CF-Access-Client-Id: ${cfId || "<client id>"}`, `CF-Access-Client-Secret: ${cfSecret || "<client secret>"}`] : []
   const desktop = JSON.stringify(
-    { mcpServers: { "ai-promotion": { command: "npx", args: ["-y", "mcp-remote", url, "--header", "Authorization:${AI_PROMOTION_AUTH}"], env: { AI_PROMOTION_AUTH: `Bearer ${fresh ?? "aip_..."}` } } } },
+    {
+      mcpServers: {
+        "ai-promotion": {
+          command: "npx",
+          args: [
+            "-y",
+            "mcp-remote",
+            url,
+            "--header",
+            "Authorization:${AI_PROMOTION_AUTH}",
+            ...(accessHeaders.length ? ["--header", "CF-Access-Client-Id:${CF_ACCESS_CLIENT_ID}", "--header", "CF-Access-Client-Secret:${CF_ACCESS_CLIENT_SECRET}"] : []),
+          ],
+          env: {
+            AI_PROMOTION_AUTH: bearer,
+            ...(accessHeaders.length ? { CF_ACCESS_CLIENT_ID: cfId || "<client id>", CF_ACCESS_CLIENT_SECRET: cfSecret || "<client secret>" } : {}),
+          },
+        },
+      },
+    },
     null,
     2,
   )
-  const code = `claude mcp add --transport http ai-promotion ${url} --header "Authorization: Bearer ${fresh ?? "aip_..."}"`
+  const code = [`claude mcp add --transport http ai-promotion ${url}`, `Authorization: ${bearer}`, ...accessHeaders].map((h, i) => (i === 0 ? h : `--header "${h}"`)).join(" \\\n  ")
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-6">
@@ -83,6 +107,13 @@ export function AgentsPage({ projects }: { projects: Project[] }) {
 
       <Card className="flex flex-col gap-4">
         <h2 className="font-semibold">{t("agents.connect")}</h2>
+        <div className="flex flex-col gap-2">
+          <p className="text-xs text-muted-foreground">{t("agents.accessDesc")}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField label="CF-Access-Client-Id" autoComplete="off" value={cfId} onChange={(e) => setCfId(e.target.value.trim())} />
+            <TextField label="CF-Access-Client-Secret" type="password" autoComplete="off" value={cfSecret} onChange={(e) => setCfSecret(e.target.value.trim())} />
+          </div>
+        </div>
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-medium">Claude Code</h3>
           <div className="flex items-start gap-2">
