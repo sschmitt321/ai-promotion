@@ -66,6 +66,7 @@ export const en = {
   "agents.revoke": "Revoke",
   "agents.revoked": "Token revoked",
   "agents.connect": "Connect an agent",
+  "agents.accessDesc": "If Cloudflare Access protects this site, create a service token in Zero Trust and add a Service Auth policy for it; paste its ID and secret here to fill the snippets below. They stay in this browser tab.",
   "agents.desktopDesc": "Settings → Developer → Edit Config, add this to claude_desktop_config.json, then restart Claude Desktop. Needs Node.js.",
   "agents.what": "Agents never post directly: approved content is published by the system, and settings, credentials and members stay in the web app.",
   "projects.startFrom": "Start from",

@@ -121,7 +121,7 @@ freeui 缺少的基础组件暂时放在 `apps/web/src/components/gaps`，补进
   - 不能改设置、凭证、成员和令牌。
   - 默认不能审批，包括核实事实、通过或退回选题和草稿、确认、改期、撤回发布。勾选"Allow approvals"后才能审批；没勾选时，这些工具也不会出现在工具列表里。
 - 默认 25 个工具，勾选审批后再多 5 个（核实事实、决定选题、通过草稿、退回草稿、确认发布）。默认工具包括：查看项目和待办，导入资料成为事实，加事实、关键词和问题，导入支持记录，新建和规划选题，写草稿和改草稿，查看发布、效果、周报、站点检查和 AI 引用结果。每个工具都走同一套 `/api` 接口，所以权限、校验、日志和预算规则都一样。
-- **Cloudflare Access**：本地 agent 没法走邮箱验证码登录，所以要在 Zero Trust 里为 `<域名>/mcp` 单独建一个 Access 应用，policy 设为 **Bypass / Everyone**。放行后，这个地址仍然要求有效令牌。
+- **Cloudflare Access**：本地 agent 没法走邮箱验证码登录。做法是在 Zero Trust → Access controls → Service credentials 建一个 Service Token，再在保护这个 Worker 的 Access 应用里加一条 **Service Auth** 策略，Include 选这个 token。agent 请求时带上 `CF-Access-Client-Id` / `CF-Access-Client-Secret` 两个请求头和个人令牌。不要用 Bypass：Workers 类型的 Access 应用不能按路径区分，Bypass 会把整个站点放开。Agent access 页可以填入这两个值，生成完整的接入命令（只在浏览器里用，不会上传）。
 - 接入方法（网页 Agent access 页里有可以直接复制的版本）：
   - Claude Code：`claude mcp add --transport http ai-promotion https://<域名>/mcp --header "Authorization: Bearer aip_..."`
   - Claude Desktop：通过 `npx mcp-remote https://<域名>/mcp --header Authorization:${AI_PROMOTION_AUTH}` 接入，`AI_PROMOTION_AUTH` 设为 `Bearer aip_...`
