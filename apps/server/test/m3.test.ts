@@ -260,9 +260,28 @@ describe("results", () => {
     await t.db.insert(connections).values({ projectId: t.p.id, adapter: "defillama", params: {}, cursor: { value: 1e6, current: 1.2e6, weekAgo: 1e6 }, enabled: true });
     const cards = (await t.call("GET", `${t.base}/results`, ALICE)).body.cards;
     expect(cards.slice(0, 2)).toEqual([
-      expect.objectContaining({ key: "tvl", value: 1.2e6, previous: 1e6, unit: "usd" }),
+      expect.objectContaining({ key: "tvl", label: "TVL", value: 1.2e6, previous: 1e6, unit: "usd" }),
       expect.objectContaining({ key: "manual", label: "Merchants", value: 42 }),
     ]);
+  });
+
+  it("names the DefiLlama card after the metric the source reads", async () => {
+    const t = await setup();
+    await t.call("PATCH", t.base, ADMIN, { metrics: [{ key: "tvl" }] });
+    const { connections } = await import("../src/db/schema");
+    await t.db.insert(connections).values({ projectId: t.p.id, adapter: "defillama", params: { slug: "stableflow", metric: "bridge-aggregators" }, enabled: true });
+    const setCursor = (c: Record<string, unknown>) => t.raw.prepare("update connections set cursor = ? where adapter = 'defillama'").run(JSON.stringify(c));
+    const card = async () => (await t.call("GET", `${t.base}/results`, ALICE)).body.cards[0];
+    // Before the first run there is no number yet, but the card already has its name.
+    expect(await card()).toMatchObject({ key: "tvl", label: "24h bridge volume", value: null });
+    setCursor({ metric: "bridge-aggregators", value: 1e6, current: 1.1e6, weekAgo: 1e6 });
+    expect(await card()).toMatchObject({ key: "tvl", label: "24h bridge volume", value: 1.1e6, previous: 1e6, unit: "usd" });
+    // Until the source runs again after the metric is changed, the card keeps the old number under the old name.
+    setCursor({ metric: "tvl", value: 5e6, current: 5e6, weekAgo: null });
+    expect(await card()).toMatchObject({ label: "TVL", value: 5e6 });
+    // A label set on the card wins.
+    await t.call("PATCH", t.base, ADMIN, { metrics: [{ key: "tvl", label: "Volume" }] });
+    expect(await card()).toMatchObject({ label: "Volume" });
   });
 });
 
