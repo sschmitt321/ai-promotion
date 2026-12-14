@@ -11,7 +11,8 @@
 | M1 主线 | 写稿 agent、草稿与审批、X 自动发布、Reddit/HN 发布包 | 完成 |
 | M2 信号 | 输入源采集、规划 agent、选题池打分与内容配比 | 完成 |
 | M3 监测 | 站点健康、AI 引用测试、效果页、周报 | 完成 |
-| M4 多项目 | 新建向导、模板、预算、官网发布渠道 | 完成（待合并） |
+| M4 多项目 | 新建向导、模板、预算、官网发布渠道 | 完成 |
+| MCP | 本地 agent 通过个人令牌接入 | 完成（待合并） |
 
 ## 技术栈（PRD §11.1）
 
@@ -111,6 +112,19 @@ freeui 缺少的基础组件暂时放在 `apps/web/src/components/gaps`，补进
 - **模板与复制**：复制渠道组合、输入源参数、内容配比、禁区规则和结果卡片定义。不复制事实、凭证、带 secret/token/key 的参数、手填的指标数值，也不复制官网仓库地址和文章 URL 规则，避免新项目发到别人的仓库。
 - **预算**：每 5 分钟检查一次。本月用量到 80% 和 100% 时各在 Today 开一条 Budget 待办（每月每档一次）。到 100% 后 agent 不再出选题和草稿，已通过的内容照常发布。
 - **官网发布渠道**：在 Settings → Channel connections → Website (GitHub) 填仓库（owner/name）、分支、文章目录、md/mdx、公开 URL 规则（含 `{slug}`）、合并方式，以及一个对该仓库有 contents 和 pull requests 写权限的 GitHub fine-grained token。填好仓库后，审批通过的文章会：从基础分支新建分支 → 写入带 front matter 的 Markdown 文件（不覆盖已有文件）→ 开 PR。之后每 5 分钟检查一次：所有 check 通过时自动 squash 合并（合并方式选 manual 时等人合并）；分支保护不允许合并时继续等；check 失败或 PR 被关闭时标记失败并开待办。合并后发布记录的链接换成文章的公开地址。撤回会关闭还没合并的 PR。没填仓库时，官网文章仍是手动发布包。
+
+## 本地 agent 接入（MCP）
+
+- 地址 `https://<域名>/mcp`。这是无状态的 Streamable HTTP 接口，只接受 POST，只认个人访问令牌（`Authorization: Bearer aip_...`）。
+- 令牌在网页左侧 **Agent access** 页生成，只显示一次，数据库里只保存哈希值。生成时可以限定项目，可以随时撤销。
+- 令牌的权限就是生成人的权限，另外有两条限制：
+  - 不能改设置、凭证、成员和令牌。
+  - 默认不能审批，包括核实事实、通过或退回选题和草稿、确认、改期、撤回发布。勾选"Allow approvals"后才能审批；没勾选时，这些工具也不会出现在工具列表里。
+- 默认 25 个工具，勾选审批后再多 5 个（核实事实、决定选题、通过草稿、退回草稿、确认发布）。默认工具包括：查看项目和待办，导入资料成为事实，加事实、关键词和问题，导入支持记录，新建和规划选题，写草稿和改草稿，查看发布、效果、周报、站点检查和 AI 引用结果。每个工具都走同一套 `/api` 接口，所以权限、校验、日志和预算规则都一样。
+- **Cloudflare Access**：本地 agent 没法走邮箱验证码登录，所以要在 Zero Trust 里为 `<域名>/mcp` 单独建一个 Access 应用，policy 设为 **Bypass / Everyone**。放行后，这个地址仍然要求有效令牌。
+- 接入方法（网页 Agent access 页里有可以直接复制的版本）：
+  - Claude Code：`claude mcp add --transport http ai-promotion https://<域名>/mcp --header "Authorization: Bearer aip_..."`
+  - Claude Desktop：通过 `npx mcp-remote https://<域名>/mcp --header Authorization:${AI_PROMOTION_AUTH}` 接入，`AI_PROMOTION_AUTH` 设为 `Bearer aip_...`
 
 ## 安全约定
 

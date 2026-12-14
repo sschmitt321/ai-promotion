@@ -359,3 +359,27 @@ export const logs = sqliteTable(
   (t) => [index("logs_project_time").on(t.projectId, t.createdAt)],
 );
 
+
+// ---------- 15. 个人访问令牌（MCP） ----------
+/**
+ * Personal access tokens for local agents (MCP). Only a SHA-256 hash is stored; the
+ * token is shown once. A token acts as its owner, limited to projectIds (null = all the
+ * owner can open), and cannot approve anything unless allowApprovals is set.
+ */
+export const apiTokens = sqliteTable(
+  "api_tokens",
+  {
+    id: id(),
+    email: text("email").notNull(),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    /** First characters, to tell tokens apart in the list. */
+    prefix: text("prefix").notNull(),
+    projectIds: text("project_ids", { mode: "json" }).$type<string[] | null>(),
+    allowApprovals: integer("allow_approvals", { mode: "boolean" }).notNull().default(false),
+    lastUsedAt: integer("last_used_at"),
+    revokedAt: integer("revoked_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("api_tokens_email").on(t.email)],
+);
