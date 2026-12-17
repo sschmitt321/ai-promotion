@@ -7,6 +7,7 @@ import type { Ask } from "./services/citations";
 import { contentRoutes } from "./routes/content";
 import { factRoutes } from "./routes/facts";
 import { hookRoutes } from "./routes/hooks";
+import { launchRoutes } from "./routes/launch";
 import { handleMcp } from "./mcp";
 import { tokenRoutes } from "./routes/tokens";
 import { monitorRoutes, type MonitorVars } from "./routes/monitor";
@@ -64,6 +65,7 @@ export function createApp(deps: AppDeps) {
   api.route("/projects/:pid", signalRoutes);
   api.route("/projects/:pid", monitorRoutes);
   api.route("/projects/:pid", contentRoutes);
+  api.route("/projects/:pid", launchRoutes);
 
   app.route("/api", api);
 

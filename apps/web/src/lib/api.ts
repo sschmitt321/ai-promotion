@@ -50,6 +50,42 @@ export type LogEntry = {
   createdAt: number
 }
 
+export type LaunchPlatform = "hn" | "x" | "reddit"
+export type LaunchPost = {
+  id: string
+  platform: LaunchPlatform
+  target: string
+  title: string | null
+  url: string | null
+  body: string | null
+  parts: { text: string; media: string | null }[]
+  commentPoints: string[]
+  media: string[]
+  notes: string[]
+  postedAt: number | null
+  postedUrl: string | null
+  submitUrl: string
+}
+export type LaunchKit = {
+  id: string
+  name: string
+  language: string
+  url: string | null
+  material: string
+  links: { label: string; url: string }[]
+  media: { name: string; note?: string | null }[]
+  platforms: { hn: boolean; x: boolean; subreddits: string[] }
+  notes: string | null
+  useFacts: boolean
+  status: "draft" | "generating" | "ready" | "failed"
+  posts: LaunchPost[]
+  schedule: { when: string; postId: string | null; label: string; note: string }[]
+  lastError: string | null
+  generatedAt: number | null
+  createdAt: number
+  updatedAt: number
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,

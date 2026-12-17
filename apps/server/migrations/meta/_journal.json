@@ -43,6 +43,13 @@
       "when": 1797227076240,
       "tag": "0005_mcp_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797518767301,
+      "tag": "0006_launch_kits",
+      "breakpoints": true
     }
   ]
 }

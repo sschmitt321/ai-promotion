@@ -383,3 +383,67 @@ export const apiTokens = sqliteTable(
   },
   (t) => [index("api_tokens_email").on(t.email)],
 );
+
+// ---------- 16. 发布准备包（Launch kits） ----------
+export const LAUNCH_KIT_STATUS = ["draft", "generating", "ready", "failed"] as const;
+export const LAUNCH_PLATFORM = ["hn", "x", "reddit"] as const;
+
+/** One link the posts may point to, e.g. the site, the repo or a demo. */
+export type LaunchLink = { label: string; url: string };
+/** A video or image the person will attach by hand; only its name and a note are stored. */
+export type LaunchMedia = { name: string; note?: string | null };
+/** A generated, copy-ready post for one platform (and one subreddit for Reddit). */
+export type LaunchPost = {
+  id: string;
+  platform: (typeof LAUNCH_PLATFORM)[number];
+  /** Subreddit name for Reddit, "Show HN" for HN, "Thread" for X. */
+  target: string;
+  title: string | null;
+  url: string | null;
+  body: string | null;
+  /** X thread: one entry per post, each with the media to attach. */
+  parts: { text: string; media: string | null }[];
+  /** HN: talking points for the first comment, which the person writes in their own words. */
+  commentPoints: string[];
+  media: string[];
+  /** Platform rules and posting tips. */
+  notes: string[];
+  postedAt: number | null;
+  postedUrl: string | null;
+};
+export type LaunchScheduleItem = { when: string; postId: string | null; label: string; note: string };
+
+/**
+ * Launch kits: material for a launch (text, links, media names) and the per-platform posts
+ * generated from it. Nothing is posted automatically; the web app offers copy buttons and
+ * prefilled submit links, and the person posts by hand.
+ */
+export const launchKits = sqliteTable(
+  "launch_kits",
+  {
+    id: id(),
+    projectId: projectRef(),
+    name: text("name").notNull(),
+    /** Language the posts are written in, e.g. "en". */
+    language: text("language").notNull().default("en"),
+    /** Main URL the posts link to. */
+    url: text("url"),
+    material: text("material").notNull().default(""),
+    links: text("links", { mode: "json" }).$type<LaunchLink[]>().notNull().default([]),
+    media: text("media", { mode: "json" }).$type<LaunchMedia[]>().notNull().default([]),
+    /** Which platforms to write for; subreddits are names without "r/". */
+    platforms: text("platforms", { mode: "json" }).$type<{ hn: boolean; x: boolean; subreddits: string[] }>().notNull(),
+    /** Free text: launch date, time windows, audience, things to stress or avoid. */
+    notes: text("notes"),
+    useFacts: integer("use_facts", { mode: "boolean" }).notNull().default(true),
+    status: text("status", { enum: LAUNCH_KIT_STATUS }).notNull().default("draft"),
+    posts: text("posts", { mode: "json" }).$type<LaunchPost[]>().notNull().default([]),
+    schedule: text("schedule", { mode: "json" }).$type<LaunchScheduleItem[]>().notNull().default([]),
+    lastError: text("last_error"),
+    generatedAt: integer("generated_at"),
+    createdBy: text("created_by").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("launch_kits_project").on(t.projectId, t.createdAt)],
+);

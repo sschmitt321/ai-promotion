@@ -212,6 +212,31 @@ export const TOOLS: Tool[] = [
   { name: "generate_report", description: "Write this week's report now.", input: z.object({ project_id: pid }), run: (a, call) => call("POST", `${P(a)}/reports/generate`) },
   { name: "get_site_health", description: "Latest site checks (crawlability, robots, sitemap, llms.txt, structured data, canonical).", input: z.object({ project_id: pid }), readOnly: true, run: (a, call) => call("GET", `${P(a)}/health`) },
   { name: "get_citations", description: "Latest AI citation test: how DeepSeek answers the project's questions and what it gets wrong.", input: z.object({ project_id: pid }), readOnly: true, run: (a, call) => call("GET", `${P(a)}/citations`) },
+
+  // ---------- launch kits (posts are copied and sent by a person) ----------
+  { name: "list_launch_kits", description: "Launch kits: launch material and the copy-ready Show HN, X and Reddit posts made from it, each with a prefilled submit link.", input: z.object({ project_id: pid }), readOnly: true, run: (a, call) => call("GET", `${P(a)}/launch-kits`) },
+  {
+    name: "create_launch_kit",
+    description: "Create a launch kit from material (text, links, media file names) and the platforms to write for. Then call generate_launch_posts. Nothing is posted automatically.",
+    input: z.object({
+      project_id: pid,
+      name: z.string(),
+      url: z.string().nullish().describe("Main URL the posts link to"),
+      material: z.string().optional().describe("Launch material: README, notes, feature list"),
+      links: z.array(z.object({ label: z.string(), url: z.string() })).optional(),
+      media: z.array(z.object({ name: z.string(), note: z.string().nullish() })).optional().describe("Video or image files the person will attach by hand"),
+      platforms: z.object({ hn: z.boolean(), x: z.boolean(), subreddits: z.array(z.string()) }),
+      notes: z.string().nullish().describe("Launch date, time windows, audience, emphasis"),
+      language: z.string().optional(),
+    }),
+    run: ({ project_id, ...body }, call) => call("POST", `${P({ project_id })}/launch-kits`, body),
+  },
+  {
+    name: "generate_launch_posts",
+    description: "Write (or rewrite) a launch kit's posts and suggested schedule from its material.",
+    input: z.object({ project_id: pid, kit_id: z.string(), instruction: z.string().nullish().describe("Optional direction for this run") }),
+    run: (a, call) => call("POST", `${P(a)}/launch-kits/${id(a.kit_id)}/generate`, { instruction: a.instruction ?? null }),
+  },
 ];
 
 type RpcReq = { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: any };
