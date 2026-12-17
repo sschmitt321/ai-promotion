@@ -1,5 +1,5 @@
 import { LoadError, PageHeader } from "@/components/page"
-import { DataTable, type Column } from "@/components/ui/data-table"
+import { DataTable, type Column } from "@/components/localized"
 import { api, type LogEntry } from "@/lib/api"
 import { formatTime, useLoad } from "@/lib/hooks"
 import { useI18n } from "@/i18n"

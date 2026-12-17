@@ -1,6 +1,7 @@
 
 import * as React from "react"
 
+import { t } from "@/i18n"
 import { cn } from "@/lib/utils"
 import { AnimatedTooltip } from "@/components/ui/animated-tooltip"
 import { CommandPalette, CommandPaletteTrigger, type CommandPaletteItem } from "@/components/ui/command-palette"
@@ -255,7 +256,7 @@ function SidebarNav({
 }) {
   const id = React.useId()
   return (
-    <nav aria-label="Main" className="flex flex-col gap-5">
+    <nav aria-label={t("common.mainNav")} className="flex flex-col gap-5">
       {nav.map((group, index) => (
         <div key={`${index}${group.label ?? ""}`}>
           {/* The label names its list, so screen readers hear it once, with the list. */}
@@ -308,7 +309,7 @@ function SidebarBody({
       <div className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
         <BrandLink brand={brand} collapsed={collapsed} onClick={onFollow} className="-scroll-mt-20 scroll-mb-20" />
         {onClose ? (
-          <button type="button" aria-label="Close menu" onClick={onClose} className={cn(iconButton, "-me-2 ms-auto")}>
+          <button type="button" aria-label={t("common.closeMenu")} onClick={onClose} className={cn(iconButton, "-me-2 ms-auto")}>
             <Icon d={ICONS.close} />
           </button>
         ) : null}
@@ -481,7 +482,7 @@ function Notifications({ items, onFollow }: { items: ShellNotification[]; onFoll
 function AccountMenu({ user, items, onFollow }: { user: ShellUser; items: ShellMenuItem[]; onFollow: Follow }) {
   return (
     <BarMenu
-      label="Account menu"
+      label={t("common.accountMenu")}
       trigger={<Avatar user={user} />}
       triggerClassName={cn("grid size-9 shrink-0 place-items-center rounded-full", focusRing)}
       panelClassName="sm:w-64"
@@ -598,7 +599,7 @@ export function DashboardShell({
         href="#main-content"
         className="fixed start-3 top-3 z-50 -translate-y-16 rounded-lg bg-background px-4 py-2 text-sm font-medium shadow-md ring-1 ring-border transition-transform outline-none focus:translate-y-0 focus-visible:ring-[3px] focus-visible:ring-ring/50 motion-reduce:transition-none"
       >
-        Skip to content
+        {t("common.skipToContent")}
       </a>
 
       <aside
@@ -615,7 +616,7 @@ export function DashboardShell({
       <dialog
         ref={drawerRef}
         id={`${id}drawer`}
-        aria-label="Menu"
+        aria-label={t("common.menu")}
         onClose={() => menuButtonRef.current?.focus()}
         // A press that starts in the drawer and ends outside, such as selecting text, is not a click outside.
         onPointerDown={(event) => {
@@ -658,7 +659,7 @@ export function DashboardShell({
             <button
               ref={menuButtonRef}
               type="button"
-              aria-label="Menu"
+              aria-label={t("common.menu")}
               aria-haspopup="dialog"
               aria-controls={`${id}drawer`}
               onClick={openDrawer}
@@ -668,7 +669,7 @@ export function DashboardShell({
             </button>
             <button
               type="button"
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={collapsed ? t("common.expandSidebar") : t("common.collapseSidebar")}
               aria-expanded={!collapsed}
               aria-controls={`${id}sidebar`}
               onClick={() => setCollapsed(!collapsed)}
