@@ -7,6 +7,7 @@ import type { PostMetrics } from "../adapters/types";
 import type { Db } from "../db/client";
 import { connections, draftCitations, drafts, facts, monitorResults, publications, topics } from "../db/schema";
 import { notFound } from "../lib/errors";
+import { llamaLabel } from "../sources/defillama";
 import { topicEvidence } from "./planner";
 import { getProject } from "./projects";
 
@@ -134,9 +135,13 @@ export async function metricCards(db: Db, projectId: string, now = Date.now()): 
   for (const def of (project.metrics ?? []) as MetricDef[]) {
     const meta = BUSINESS_METRICS[def.key];
     if (!meta) continue;
-    const cursor = (meta.source ? conns.find((c) => c.adapter === meta.source)?.cursor : null) as Record<string, number> | null;
-    if (def.key === "tvl") cards.push({ key: "tvl", label: def.label ?? meta.label, value: cursor?.current ?? cursor?.value ?? null, previous: cursor?.weekAgo ?? null, unit: "usd", exact: true });
-    else if (def.key === "github_stars") cards.push({ key: "github_stars", label: def.label ?? meta.label, value: cursor?.stars ?? null, previous: cursor?.starsWeekAgo ?? null, exact: true });
+    const conn = meta.source ? conns.find((c) => c.adapter === meta.source) : undefined;
+    const cursor = (conn?.cursor ?? null) as Record<string, number> | null;
+    if (def.key === "tvl") {
+      // A project has one DefiLlama connection: the card shows whichever number it reads (TVL, or 24h volume or fees) and is named after it.
+      const metric = String(conn?.cursor?.metric ?? (conn?.params?.metric || "tvl"));
+      cards.push({ key: "tvl", label: def.label ?? llamaLabel(metric) ?? meta.label, value: cursor?.current ?? cursor?.value ?? null, previous: cursor?.weekAgo ?? null, unit: "usd", exact: true });
+    } else if (def.key === "github_stars") cards.push({ key: "github_stars", label: def.label ?? meta.label, value: cursor?.stars ?? null, previous: cursor?.starsWeekAgo ?? null, exact: true });
     else cards.push({ key: "manual", label: def.label ?? meta.label, value: def.value ?? null, previous: null, exact: true });
   }
   const last30 = await contentTable(db, projectId, now - 30 * DAY);
