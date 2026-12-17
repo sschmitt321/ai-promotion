@@ -10,6 +10,7 @@ import { DevLogin } from "@/pages/DevLogin"
 import { FactsPage } from "@/pages/Facts"
 import { HealthPage } from "@/pages/Health"
 import { ResultsPage } from "@/pages/Results"
+import { LaunchPage } from "@/pages/Launch"
 import { ListsPage } from "@/pages/Lists"
 import { LogsPage } from "@/pages/Logs"
 import { ProjectsPage } from "@/pages/Projects"
@@ -43,6 +44,7 @@ const ICONS = {
   results: "M3 13V8M6.5 13V4M10 13V9.5M13.5 13V6",
   setup: "M3 8.5 6.5 12 13 4.5",
   agents: "M5.5 6.5 3 9l2.5 2.5M10.5 6.5 13 9l-2.5 2.5M9 4.5 7 13.5",
+  launch: "M9.5 2.5c2.5.5 4 2 4 4.5l-4.5 4.5-3-3L10.5 4M6 10l-2.5 3.5M4.5 8.5 3 8l2-2.5h2.5M7.5 11.5l.5 1.5 2.5-2V8.5",
   health: "M8 13.5s-5.5-3.2-5.5-7A3 3 0 0 1 8 4.8a3 3 0 0 1 5.5 1.7c0 3.8-5.5 7-5.5 7Z",
 }
 
@@ -79,6 +81,7 @@ export function App() {
               { label: t("nav.topics"), href: `${base}/topics`, icon: <Glyph d={ICONS.topics} /> },
               { label: t("nav.review"), href: `${base}/review`, icon: <Glyph d={ICONS.review} /> },
               { label: t("nav.publishing"), href: `${base}/publishing`, icon: <Glyph d={ICONS.publishing} /> },
+              { label: t("nav.launch"), href: `${base}/launch`, icon: <Glyph d={ICONS.launch} /> },
               { label: t("nav.facts"), href: `${base}/facts`, icon: <Glyph d={ICONS.facts} /> },
               { label: t("nav.lists"), href: `${base}/lists`, icon: <Glyph d={ICONS.lists} /> },
               { label: t("nav.results"), href: `${base}/results`, icon: <Glyph d={ICONS.results} /> },
@@ -134,6 +137,9 @@ export function App() {
           <ReviewPage projectId={pid} draftId={route.sub} onSelect={(id) => route.navigate(`#/p/${pid}/review${id ? `/${id}` : ""}`)} />
         ) : null}
         {route.page === "publishing" ? <PublishingPage project={project} /> : null}
+        {route.page === "launch" ? (
+          <LaunchPage projectId={pid} kitId={route.sub} onSelect={(id) => route.navigate(`#/p/${pid}/launch${id ? `/${id}` : ""}`)} />
+        ) : null}
         {route.page === "signals" ? <SignalsPage projectId={pid} /> : null}
         {route.page === "results" ? <ResultsPage projectId={pid} /> : null}
         {route.page === "health" ? <HealthPage project={project} /> : null}
