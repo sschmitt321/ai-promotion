@@ -34,3 +34,25 @@ export function DevLogin({ onDone }: { onDone: () => void }) {
     </div>
   )
 }
+
+/** Signed in, but not an admin and not an approver on any project. */
+export function NoAccess() {
+  const { t } = useI18n()
+  return (
+    <div className="relative grid min-h-dvh place-items-center p-4">
+      <div className="absolute end-4 top-4">
+        <LanguageToggle />
+      </div>
+      <Card className="flex w-full max-w-md flex-col gap-3">
+        <h1 className="text-lg font-semibold">{t("noAccess.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("noAccess.desc")}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" onClick={() => location.reload()}>
+            {t("common.retry")}
+          </Button>
+          <Button onClick={() => (location.href = "/cdn-cgi/access/logout")}>{t("noAccess.signOut")}</Button>
+        </div>
+      </Card>
+    </div>
+  )
+}

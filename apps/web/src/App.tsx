@@ -6,7 +6,7 @@ import { ApiError, api, devUser, type Me, type Project } from "@/lib/api"
 import { useHashRoute, useLoad } from "@/lib/hooks"
 import { LanguageToggle, useI18n } from "@/i18n"
 import { AgentsPage } from "@/pages/Agents"
-import { DevLogin } from "@/pages/DevLogin"
+import { DevLogin, NoAccess } from "@/pages/DevLogin"
 import { FactsPage } from "@/pages/Facts"
 import { HealthPage } from "@/pages/Health"
 import { ResultsPage } from "@/pages/Results"
@@ -58,6 +58,7 @@ export function App() {
   if (unauthenticated || (me.error instanceof ApiError && me.error.status === 403 && devUser.get())) {
     return <DevLogin onDone={me.reload} />
   }
+  if (me.error instanceof ApiError && me.error.status === 403) return <NoAccess />
   if (me.error) return <p className="p-6 text-sm">{me.error.message}</p>
   if (!me.data) return <div className="p-6 text-sm text-muted-foreground">{t("common.loading")}</div>
 
