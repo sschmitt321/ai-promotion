@@ -1,5 +1,7 @@
 import * as React from "react"
 
+import { getLocale } from "@/i18n"
+
 /** Loads data and exposes a reload; enough for M0 without a data library. */
 export function useLoad<T>(load: () => Promise<T>, deps: React.DependencyList) {
   const [state, setState] = React.useState<{ data?: T; error?: Error; loading: boolean }>({ loading: true })
@@ -31,12 +33,12 @@ export function useHashRoute() {
   return { hash, projectId: m?.[1] ?? null, page: m?.[2] || "todo", sub: m?.[3] || null, navigate: (h: string) => (location.hash = h) }
 }
 
-export function formatTime(ms: number | null | undefined, locale = "en-US") {
+export function formatTime(ms: number | null | undefined, locale = getLocale()) {
   if (!ms) return "—"
   return new Date(ms).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })
 }
 
-export function formatDate(ms: number | null | undefined, locale = "en-US") {
+export function formatDate(ms: number | null | undefined, locale = getLocale()) {
   if (!ms) return "—"
   return new Date(ms).toLocaleDateString(locale, { dateStyle: "medium" })
 }

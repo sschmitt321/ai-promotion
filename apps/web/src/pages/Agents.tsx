@@ -2,8 +2,8 @@ import * as React from "react"
 
 import { Button, Card, Dialog, StatusBadge, TextField } from "@/components/gaps/primitives"
 import { LoadError, PageHeader } from "@/components/page"
-import { AsyncButton } from "@/components/ui/async-button"
-import { CopyButton } from "@/components/ui/copy-button"
+import { AsyncButton } from "@/components/localized"
+import { CopyButton } from "@/components/localized"
 import { toast } from "@/components/ui/toast-stack"
 import { api, type ApiToken, type Project } from "@/lib/api"
 import { formatTime, useLoad } from "@/lib/hooks"
@@ -154,7 +154,7 @@ function NewTokenDialog({ open, projects, onClose, onCreated }: { open: boolean;
   return (
     <Dialog open={open} onClose={onClose} title={t("agents.new")} description={t("agents.newDesc")}>
       <div className="flex flex-col gap-4">
-        <TextField label={t("agents.name")} placeholder="Claude Desktop on MacBook" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        <TextField label={t("agents.name")} placeholder={t("agents.namePlaceholder")} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">{t("agents.projects")}</legend>
           <p className="text-xs text-muted-foreground">{t("agents.projectsDesc")}</p>

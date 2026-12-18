@@ -72,13 +72,13 @@ export function ProjectsPage({ me, onChanged }: { me: Me; onChanged: () => void 
 
 /** P-2 step 1 (basics) and P-3 (start from a template or another project's setup). */
 function NewProjectDialog({ projects, open, onClose, onCreated }: { projects: Project[]; open: boolean; onClose: () => void; onCreated: (p: Project) => void }) {
-  const { t } = useI18n()
+  const { t, tx } = useI18n()
   const [busy, setBusy] = React.useState(false)
   const templates = useLoad(() => (open ? api<SetupTemplate[]>("/projects/templates") : Promise.resolve([] as SetupTemplate[])), [open])
   const [from, setFrom] = React.useState("")
   const origins = [
     { value: "", label: t("projects.blank") },
-    ...(templates.data ?? []).map((x) => ({ value: `template:${x.id}`, label: t("projects.template", { name: x.label }) })),
+    ...(templates.data ?? []).map((x) => ({ value: `template:${x.id}`, label: t("projects.template", { name: tx(`template.${x.id}.label`, x.label) }) })),
     ...projects.filter((p) => p.status !== "archived").map((p) => ({ value: `copy:${p.id}`, label: t("projects.copy", { name: p.name }) })),
   ]
   const chosen = templates.data?.find((x) => `template:${x.id}` === from)
@@ -116,7 +116,7 @@ function NewProjectDialog({ projects, open, onClose, onCreated }: { projects: Pr
         <TextField name="name" label={t("projects.name")} required autoFocus />
         <div className="flex flex-col gap-1">
           <SelectField label={t("projects.startFrom")} options={origins} value={from} onChange={(e) => setFrom(e.target.value)} />
-          <p className="text-xs text-muted-foreground">{chosen?.description ? `${chosen.description} ` : ""}{from ? t("projects.copyNote") : ""}</p>
+          <p className="text-xs text-muted-foreground">{chosen?.description ? `${tx(`template.${chosen.id}.desc`, chosen.description)} ` : ""}{from ? t("projects.copyNote") : ""}</p>
         </div>
         <TextField name="domain" label={t("projects.domain")} placeholder="stableflow.ai" />
         <div className="grid grid-cols-2 gap-3">

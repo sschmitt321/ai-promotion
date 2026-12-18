@@ -1,15 +1,15 @@
 import * as React from "react"
 
 import { Button, Card, SelectField, StatusBadge, TextArea, TextField } from "@/components/gaps/primitives"
-import { AsyncButton } from "@/components/ui/async-button"
+import { AsyncButton } from "@/components/localized"
 import { attempt } from "@/lib/run"
 import { LoadError, PageHeader } from "@/components/page"
 import { ProjectStatusBadge } from "@/components/status"
-import { HoldButton } from "@/components/ui/hold-button"
+import { HoldButton } from "@/components/localized"
 import { toast } from "@/components/ui/toast-stack"
 import { api, type Connection, type Me, type Member, type MixCategory, type ScoreParts, type SourceDef, type Project, type WatchPage, type MetricDef, type ProjectStatus } from "@/lib/api"
 import { formatTime, useLoad } from "@/lib/hooks"
-import { useI18n } from "@/i18n"
+import { t, useI18n, type MessageKey } from "@/i18n"
 
 const NEXT: Record<ProjectStatus, ProjectStatus[]> = {
   draft: ["trial", "archived"],
@@ -174,28 +174,34 @@ export function BudgetCard({ project, isAdmin, onSaved }: { project: Project; is
   )
 }
 
-const FIELD_LABEL: Record<string, string> = { token: "GitHub token", apiKey: "API key", apiSecret: "API key secret", accessToken: "Access token", accessSecret: "Access token secret" }
+const FIELD_LABEL: Record<string, MessageKey> = {
+  token: "conn.field.token",
+  apiKey: "conn.field.apiKey",
+  apiSecret: "conn.field.apiSecret",
+  accessToken: "conn.field.accessToken",
+  accessSecret: "conn.field.accessSecret",
+}
 
-const PARAM_LABEL: Record<string, string> = {
-  repo: "Repository (owner/name)",
-  branch: "Base branch (empty = default)",
-  path: "Articles folder",
-  format: "File format",
-  urlPattern: "Public URL pattern",
-  mergeMode: "Merge",
+const PARAM_LABEL: Record<string, MessageKey> = {
+  repo: "conn.param.repo",
+  branch: "conn.param.branch",
+  path: "conn.param.path",
+  format: "conn.param.format",
+  urlPattern: "conn.param.urlPattern",
+  mergeMode: "conn.param.mergeMode",
 }
 const PARAM_PLACEHOLDER: Record<string, string> = { repo: "acme/website", path: "content/blog", urlPattern: "https://example.com/blog/{slug}" }
-const PARAM_OPTIONS: Record<string, { value: string; label: string }[]> = {
-  format: [
+const PARAM_OPTIONS: Record<string, () => { value: string; label: string }[]> = {
+  format: () => [
     { value: "md", label: "Markdown (.md)" },
     { value: "mdx", label: "MDX (.mdx)" },
   ],
-  mergeMode: [
-    { value: "auto", label: "Merge automatically once checks pass" },
-    { value: "manual", label: "A person merges the pull request" },
+  mergeMode: () => [
+    { value: "auto", label: t("conn.mergeAuto") },
+    { value: "manual", label: t("conn.mergeManual") },
   ],
 }
-const ADAPTER_LABEL: Record<string, string> = { x: "X", website: "Website (GitHub)" }
+const ADAPTER_LABEL: Record<string, () => string> = { x: () => "X", website: () => t("conn.adapter.website") }
 
 /**
  * Channel connections (§9.3). Credentials are write-only from the browser: the server
@@ -227,7 +233,7 @@ export function ConnectionsCard({ projectId, isAdmin }: { projectId: string; isA
         return (
           <div key={adapter} className="flex flex-col gap-3 rounded-xl border p-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-medium">{ADAPTER_LABEL[adapter] ?? adapter}</span>
+              <span className="font-medium">{ADAPTER_LABEL[adapter]?.() ?? adapter}</span>
               <StatusBadge tone={connected ? "success" : "neutral"}>{connected ? t("conn.set") : t("conn.unset")}</StatusBadge>
             </div>
             {adapter === "website" ? <p className="text-sm text-muted-foreground">{t("conn.websiteDesc")}</p> : null}
@@ -239,15 +245,15 @@ export function ConnectionsCard({ projectId, isAdmin }: { projectId: string; isA
                       PARAM_OPTIONS[k] ? (
                         <SelectField
                           key={k}
-                          label={PARAM_LABEL[k] ?? k}
-                          options={PARAM_OPTIONS[k]!}
-                          value={current[k] || PARAM_OPTIONS[k]![0]!.value}
+                          label={PARAM_LABEL[k] ? t(PARAM_LABEL[k]) : k}
+                          options={PARAM_OPTIONS[k]!()}
+                          value={current[k] || PARAM_OPTIONS[k]!()[0]!.value}
                           onChange={(e) => setParams((p) => ({ ...p, [adapter]: { ...(p[adapter] ?? {}), [k]: e.target.value } }))}
                         />
                       ) : (
                         <TextField
                           key={k}
-                          label={PARAM_LABEL[k] ?? k}
+                          label={PARAM_LABEL[k] ? t(PARAM_LABEL[k]) : k}
                           placeholder={PARAM_PLACEHOLDER[k]}
                           value={current[k] ?? ""}
                           onChange={(e) => setParams((p) => ({ ...p, [adapter]: { ...(p[adapter] ?? {}), [k]: e.target.value } }))}
@@ -260,7 +266,7 @@ export function ConnectionsCard({ projectId, isAdmin }: { projectId: string; isA
                   {fields.map((f) => (
                     <TextField
                       key={f}
-                      label={FIELD_LABEL[f] ?? f}
+                      label={FIELD_LABEL[f] ? t(FIELD_LABEL[f]) : f}
                       type="password"
                       autoComplete="off"
                       placeholder={conn?.hasCredentials ? t("conn.keep") : undefined}
@@ -285,7 +291,7 @@ export function ConnectionsCard({ projectId, isAdmin }: { projectId: string; isA
                       if (filled) body.credentials = Object.fromEntries(fields.map((f) => [f, values[`${adapter}.${f}`]!.trim()]))
                       if (paramKeys.length) {
                         const withDefaults = { ...current }
-                        for (const [k, opts] of Object.entries(PARAM_OPTIONS)) if (paramKeys.includes(k) && !withDefaults[k]) withDefaults[k] = opts[0]!.value
+                        for (const [k, opts] of Object.entries(PARAM_OPTIONS)) if (paramKeys.includes(k) && !withDefaults[k]) withDefaults[k] = opts()[0]!.value
                         body.params = withDefaults
                       }
                       const r = await attempt(() => api(`${base}/${adapter}`, { method: "PUT", body }), t("conn.saved"))
@@ -308,8 +314,20 @@ export function ConnectionsCard({ projectId, isAdmin }: { projectId: string; isA
   )
 }
 
-const every = (ms: number) => (ms >= 7 * 86400_000 ? "week" : ms >= 86400_000 ? "day" : ms >= 3600_000 ? `${Math.round(ms / 3600_000)} h` : `${Math.round(ms / 60_000)} min`)
-const FIELD: Record<string, string> = { token: "Token", serviceAccountJson: "Service account key (JSON)", email: "Agent email", apiToken: "API token" }
+const every = (ms: number) =>
+  ms >= 7 * 86400_000
+    ? t("sources.week")
+    : ms >= 86400_000
+      ? t("sources.day")
+      : ms >= 3600_000
+        ? t("sources.hours", { n: Math.round(ms / 3600_000) })
+        : t("sources.minutes", { n: Math.round(ms / 60_000) })
+const FIELD: Record<string, MessageKey> = {
+  token: "sources.field.token",
+  serviceAccountJson: "sources.field.serviceAccountJson",
+  email: "sources.field.email",
+  apiToken: "sources.field.apiToken",
+}
 
 /** §9.1/§9.3: one card per input source with its parameters, credentials, run-now and last result. */
 export function SourcesCard({ projectId, isAdmin }: { projectId: string; isAdmin: boolean }) {
@@ -333,7 +351,7 @@ export function SourcesCard({ projectId, isAdmin }: { projectId: string; isAdmin
 }
 
 function SourceRow({ projectId, def, conn, isAdmin, onChanged }: { projectId: string; def: SourceDef; conn?: Connection; isAdmin: boolean; onChanged: () => void }) {
-  const { t } = useI18n()
+  const { t, tx } = useI18n()
   const [open, setOpen] = React.useState(false)
   const [params, setParams] = React.useState<Record<string, string>>(() => ({ ...(conn?.params ?? {}) }))
   const [creds, setCreds] = React.useState<Record<string, string>>({})
@@ -353,7 +371,7 @@ function SourceRow({ projectId, def, conn, isAdmin, onChanged }: { projectId: st
           <span className="font-medium">
             {def.label} <span className="text-xs font-normal text-muted-foreground">· {t("sources.every", { n: every(def.everyMs) })}</span>
           </span>
-          <span className="text-xs text-muted-foreground">{def.description}</span>
+          <span className="text-xs text-muted-foreground">{tx(`source.${def.id}.desc`, def.description)}</span>
         </div>
         <div className="flex items-center gap-2">
           <StatusBadge tone={tone}>
@@ -390,8 +408,8 @@ function SourceRow({ projectId, def, conn, isAdmin, onChanged }: { projectId: st
               {def.params.map((p) => (
                 <TextField
                   key={p.key}
-                  label={`${p.label}${p.required ? "" : ` (${t("sources.credsOptional")})`}`}
-                  hint={p.hint}
+                  label={`${tx(`source.${def.id}.param.${p.key}`, p.label)}${p.required ? "" : ` (${t("sources.credsOptional")})`}`}
+                  hint={p.hint ? tx(`source.${def.id}.hint.${p.key}`, p.hint) : undefined}
                   value={params[p.key] ?? ""}
                   onChange={(e) => setParams((v) => ({ ...v, [p.key]: e.target.value }))}
                 />
@@ -404,7 +422,7 @@ function SourceRow({ projectId, def, conn, isAdmin, onChanged }: { projectId: st
                 f === "serviceAccountJson" ? (
                   <TextArea
                     key={f}
-                    label={`${FIELD[f] ?? f}${def.credentials.optional ? ` (${t("sources.credsOptional")})` : ""}`}
+                    label={`${FIELD[f] ? t(FIELD[f]) : f}${def.credentials.optional ? ` (${t("sources.credsOptional")})` : ""}`}
                     hint={conn?.hasCredentials ? t("sources.credsSet") : undefined}
                     value={creds[f] ?? ""}
                     onChange={(e) => setCreds((v) => ({ ...v, [f]: e.target.value }))}
@@ -415,7 +433,7 @@ function SourceRow({ projectId, def, conn, isAdmin, onChanged }: { projectId: st
                     key={f}
                     type={f === "email" ? "email" : "password"}
                     autoComplete="off"
-                    label={`${FIELD[f] ?? f}${def.credentials.optional ? ` (${t("sources.credsOptional")})` : ""}`}
+                    label={`${FIELD[f] ? t(FIELD[f]) : f}${def.credentials.optional ? ` (${t("sources.credsOptional")})` : ""}`}
                     hint={conn?.hasCredentials ? t("sources.credsSet") : undefined}
                     value={creds[f] ?? ""}
                     onChange={(e) => setCreds((v) => ({ ...v, [f]: e.target.value }))}
@@ -550,7 +568,7 @@ export function MetricCardsCard({ project, isAdmin, onSaved }: { project: Projec
       </div>
       {rows.map((r, i) => (
         <div key={i} className="grid items-end gap-2 sm:grid-cols-[12rem_1fr_10rem_auto]">
-          <SelectField label="Type" options={kinds} value={r.key} disabled={!isAdmin} onChange={(e) => set(i, { key: e.target.value as MetricDef["key"] })} />
+          <SelectField label={t("common.type")} options={kinds} value={r.key} disabled={!isAdmin} onChange={(e) => set(i, { key: e.target.value as MetricDef["key"] })} />
           <TextField label={t("metrics.label")} value={r.label ?? ""} disabled={!isAdmin} onChange={(e) => set(i, { label: e.target.value || undefined })} />
           {r.key === "manual" ? (
             <TextField label={t("metrics.value")} type="number" value={r.value ?? ""} disabled={!isAdmin} onChange={(e) => set(i, { value: e.target.value === "" ? null : Number(e.target.value) })} />

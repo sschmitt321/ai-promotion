@@ -4,7 +4,7 @@ import { DashboardShell, type NavGroup } from "@/components/dashboard-shell"
 import { Toaster } from "@/components/ui/toast-stack"
 import { ApiError, api, devUser, type Me, type Project } from "@/lib/api"
 import { useHashRoute, useLoad } from "@/lib/hooks"
-import { useI18n } from "@/i18n"
+import { LanguageToggle, useI18n } from "@/i18n"
 import { AgentsPage } from "@/pages/Agents"
 import { DevLogin } from "@/pages/DevLogin"
 import { FactsPage } from "@/pages/Facts"
@@ -170,7 +170,12 @@ export function App() {
             : []),
         ]}
         search={null}
-        actions={switcher}
+        actions={
+          <>
+            {switcher}
+            <LanguageToggle />
+          </>
+        }
         onNavigate={(href) => route.navigate(href)}
       >
         {page}

@@ -49,6 +49,29 @@ export interface DataTableProps<Row> extends Omit<React.ComponentProps<"div">, "
   maxHeight?: number | string
   /** Locale for sorting text and for the row counts. */
   locale?: string
+  /** Words the table prints itself, for interfaces in another language. */
+  labels?: Partial<DataTableLabels>
+}
+
+export type DataTableLabels = {
+  previous: string
+  next: string
+  /** Read after Previous / Next by screen readers, such as " page". */
+  page: string
+  /** "1–10 of 25": the row range shown under the table. */
+  range: (from: string, to: string, total: string) => string
+  /** The same range, spoken. */
+  rows: (from: string, to: string, total: string) => string
+  sortedBy: (column: string, direction: "asc" | "desc") => string
+}
+
+const DEFAULT_LABELS: DataTableLabels = {
+  previous: "Previous",
+  next: "Next",
+  page: " page",
+  range: (from, to, total) => `${from}–${to} of ${total}`,
+  rows: (from, to, total) => `Rows ${from} to ${to} of ${total}`,
+  sortedBy: (column, direction) => `Sorted by ${column}, ${direction === "asc" ? "ascending" : "descending"}`,
 }
 
 const HIDE_BELOW = { sm: "max-sm:hidden", md: "max-md:hidden", lg: "max-lg:hidden" } as const
@@ -116,9 +139,11 @@ export function DataTable<Row>({
   pinFirstColumn = false,
   maxHeight,
   locale = "en-US",
+  labels: labelOverrides,
   className,
   ...props
 }: DataTableProps<Row>) {
+  const labels = { ...DEFAULT_LABELS, ...labelOverrides }
   const captionId = React.useId()
   const emptyId = React.useId()
   const scrollerRef = React.useRef<HTMLDivElement>(null)
@@ -138,7 +163,7 @@ export function DataTable<Row>({
       highlights: view.highlights + 1,
       message:
         sort && sortColumn
-          ? `Sorted by ${sortColumn.header}, ${sort.direction === "asc" ? "ascending" : "descending"}`
+          ? labels.sortedBy(sortColumn.header, sort.direction)
           : "",
     })
   }
@@ -221,7 +246,7 @@ export function DataTable<Row>({
     setView({
       ...view,
       page: next,
-      message: `Rows ${count.format(from)} to ${count.format(to)} of ${count.format(sorted.length)}`,
+      message: labels.rows(count.format(from), count.format(to), count.format(sorted.length)),
     })
     scrollerRef.current?.scrollTo({ top: 0 })
   }
@@ -432,14 +457,8 @@ export function DataTable<Row>({
       {pageCount > 1 && !loading ? (
         <div className="flex items-center justify-between gap-3 border-t px-3 py-2.5 sm:px-4">
           <p className="text-muted-foreground tabular-nums">
-            <span aria-hidden>
-              {count.format(offset + 1)}–{count.format(offset + shown.length)} of{" "}
-              {count.format(sorted.length)}
-            </span>
-            <span className="sr-only">
-              Rows {count.format(offset + 1)} to {count.format(offset + shown.length)} of{" "}
-              {count.format(sorted.length)}
-            </span>
+            <span aria-hidden>{labels.range(count.format(offset + 1), count.format(offset + shown.length), count.format(sorted.length))}</span>
+            <span className="sr-only">{labels.rows(count.format(offset + 1), count.format(offset + shown.length), count.format(sorted.length))}</span>
           </p>
           <div className="flex gap-2">
             {(["previous", "next"] as const).map((to) => {
@@ -461,8 +480,8 @@ export function DataTable<Row>({
                   <Icon d={PATHS[to]} className="rtl:-scale-x-100" />
                   {/* Arrows alone on phones. The words stay for screen readers. */}
                   <span className="max-sm:sr-only">
-                    {to === "previous" ? "Previous" : "Next"}
-                    <span className="sr-only"> page</span>
+                    {to === "previous" ? labels.previous : labels.next}
+                    <span className="sr-only">{labels.page}</span>
                   </span>
                 </button>
               )

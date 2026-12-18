@@ -2,13 +2,16 @@ import * as React from "react"
 
 import { Button, Card, TextField } from "@/components/gaps/primitives"
 import { devUser } from "@/lib/api"
-import { useI18n } from "@/i18n"
+import { LanguageToggle, useI18n } from "@/i18n"
 
 export function DevLogin({ onDone }: { onDone: () => void }) {
   const { t } = useI18n()
   const [email, setEmail] = React.useState("admin@example.com")
   return (
-    <div className="grid min-h-dvh place-items-center p-4">
+    <div className="relative grid min-h-dvh place-items-center p-4">
+      <div className="absolute end-4 top-4">
+        <LanguageToggle />
+      </div>
       <Card className="w-full max-w-sm">
         <form
           className="flex flex-col gap-4"

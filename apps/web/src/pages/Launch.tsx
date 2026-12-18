@@ -2,24 +2,17 @@ import * as React from "react"
 
 import { Button, Card, EmptyState, SelectField, StatusBadge, TextArea, TextField, type BadgeTone } from "@/components/gaps/primitives"
 import { LoadError, PageHeader } from "@/components/page"
-import { AsyncButton } from "@/components/ui/async-button"
-import { CopyButton } from "@/components/ui/copy-button"
+import { AsyncButton } from "@/components/localized"
+import { CopyButton } from "@/components/localized"
 import { toast } from "@/components/ui/toast-stack"
 import { api, type LaunchKit, type LaunchPost } from "@/lib/api"
 import { formatTime, useLoad } from "@/lib/hooks"
 import { attempt } from "@/lib/run"
 import { cn } from "@/lib/utils"
-import { useI18n, type MessageKey } from "@/i18n"
+import { t, useI18n, type MessageKey } from "@/i18n"
 
 const STATUS_TONE: Record<LaunchKit["status"], BadgeTone> = { draft: "neutral", generating: "info", ready: "success", failed: "danger" }
-const LANGUAGES = [
-  { value: "en", label: "English" },
-  { value: "zh-CN", label: "Chinese (Simplified)" },
-  { value: "ja", label: "Japanese" },
-  { value: "es", label: "Spanish" },
-  { value: "de", label: "German" },
-  { value: "fr", label: "French" },
-]
+const LANGUAGES = ["en", "zh-CN", "ja", "es", "de", "fr"] as const
 
 /** Same weighting X uses: CJK characters count 2, every URL counts 23. */
 const CJK = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/u
@@ -34,7 +27,7 @@ export function xLength(text: string) {
 }
 
 function postLabel(p: LaunchPost) {
-  return p.platform === "hn" ? "Show HN" : p.platform === "x" ? "X thread" : `r/${p.target}`
+  return p.platform === "hn" ? "Show HN" : p.platform === "x" ? t("launch.x") : `r/${p.target}`
 }
 
 /** Everything in a post as one block of text, for pasting into notes or another tool. */
@@ -258,7 +251,7 @@ function KitForm({ projectId, kit, onCancel, onSaved }: { projectId: string; kit
         </fieldset>
         <div className="grid gap-4 md:grid-cols-[1fr_14rem]">
           <TextArea name="notes" label={t("launch.notes")} hint={t("launch.notesHint")} defaultValue={kit?.notes ?? ""} className="min-h-20" />
-          <SelectField name="language" label={t("launch.language")} options={LANGUAGES} defaultValue={kit?.language ?? "en"} />
+          <SelectField name="language" label={t("launch.language")} options={LANGUAGES.map((value) => ({ value, label: t(`lang.${value}`) }))} defaultValue={kit?.language ?? "en"} />
         </div>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="useFacts" defaultChecked={kit?.useFacts ?? true} className="size-4 accent-primary" />

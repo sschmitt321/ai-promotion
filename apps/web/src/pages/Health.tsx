@@ -2,7 +2,7 @@ import * as React from "react"
 
 import { Button, Card, EmptyState, StatusBadge, type BadgeTone } from "@/components/gaps/primitives"
 import { LoadError, PageHeader } from "@/components/page"
-import { AsyncButton } from "@/components/ui/async-button"
+import { AsyncButton } from "@/components/localized"
 import { Sparkline } from "@/components/ui/sparkline"
 import { toast } from "@/components/ui/toast-stack"
 import { api, type CheckStatus, type CitationRuns, type Health, type MonitorResult, type Project, type SearchStats, type Task } from "@/lib/api"
@@ -14,7 +14,7 @@ const TONE: Record<CheckStatus, BadgeTone> = { pass: "success", warn: "warning",
 
 /** §7.1: checks, fix tasks, AI answers, watched pages and search numbers. */
 export function HealthPage({ project }: { project: Project }) {
-  const { t } = useI18n()
+  const { t, tx } = useI18n()
   const base = `/projects/${project.id}`
   const health = useLoad(() => api<Health>(`${base}/health`), [base])
   const search = useLoad(() => api<MonitorResult<SearchStats>[]>(`${base}/search`), [base])
@@ -47,7 +47,7 @@ export function HealthPage({ project }: { project: Project }) {
               {health.data.checks.map((c) => (
                 <li key={c.key} className="flex flex-wrap items-start gap-3 px-5 py-3">
                   <div className="min-w-52 flex-1">
-                    <div className="text-sm font-medium">{c.label}</div>
+                    <div className="text-sm font-medium">{tx(`check.${c.key}`, c.label)}</div>
                     <div className="text-xs break-words text-muted-foreground">{c.latest?.summary ?? t("health.notChecked")}</div>
                   </div>
                   {c.latest ? <span className="text-xs text-muted-foreground">{t("health.lastChecked", { time: formatTime(c.latest.createdAt) })}</span> : null}
