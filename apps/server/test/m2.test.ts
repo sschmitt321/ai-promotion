@@ -103,6 +103,44 @@ describe("sources", () => {
     expect(latest.summary).toBe("stableflow TVL: $1.20M (+20.0% since 2026-12-01)");
   });
 
+  it("reads a bridge aggregator's 24h volume from DefiLlama, with the same threshold", async () => {
+    const t = await setup();
+    await t.conn("defillama", { slug: "stableflow", metric: "bridge-aggregators", threshold: "10" });
+    let volume = 1_000_000;
+    const f = fakeFetch([[/api\.llama\.fi\/summary\/bridge-aggregators\/stableflow\?/, () => ({ name: "StableFlow", total24h: volume, total30d: 30_100_000 })]]);
+    const day = 86400_000;
+    const t0 = Date.parse("2026-12-01T00:00:00Z");
+    expect(await runSource(t.db, t.env, await t.connRow("defillama"), { fetch: f.impl }, t0)).toMatchObject({ ok: true, stored: 1 });
+    expect(f.calls[0]!.url).toBe("https://api.llama.fi/summary/bridge-aggregators/stableflow?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true");
+    volume = 1_050_000;
+    expect((await runSource(t.db, t.env, await t.connRow("defillama"), { fetch: f.impl }, t0 + day)).stored).toBe(0);
+    volume = 1_200_000;
+    expect((await runSource(t.db, t.env, await t.connRow("defillama"), { fetch: f.impl }, t0 + 2 * day)).stored).toBe(1);
+    const sigs = (await t.call("GET", `${t.base}/signals`, ALICE)).body;
+    expect(sigs.map((s: { summary: string }) => s.summary)).toEqual(["stableflow 24h bridge volume: $1.20M (+20.0% since 2026-12-01)", "stableflow 24h bridge volume: $1.00M"]);
+    expect(sigs[0]).toMatchObject({ kind: "metric", url: "https://defillama.com/protocol/stableflow" });
+    expect((await t.connRow("defillama")).cursor).toMatchObject({ metric: "bridge-aggregators", value: 1_200_000, current: 1_200_000 });
+  });
+
+  it("starts DefiLlama numbers over when the metric is changed", async () => {
+    const t = await setup();
+    await t.conn("defillama", { slug: "stableflow" });
+    const f = fakeFetch([
+      [/api\.llama\.fi\/tvl\/stableflow/, () => 10_000_000],
+      [/api\.llama\.fi\/summary\/bridge-aggregators\/stableflow\?/, () => ({ total24h: 1_000_000 })],
+    ]);
+    const t0 = Date.parse("2026-12-01T00:00:00Z");
+    expect((await runSource(t.db, t.env, await t.connRow("defillama"), { fetch: f.impl }, t0)).stored).toBe(1);
+    await t.conn("defillama", { slug: "stableflow", metric: "bridge-aggregators" });
+    expect((await runSource(t.db, t.env, await t.connRow("defillama"), { fetch: f.impl }, t0 + 86400_000)).stored).toBe(1);
+    // No "-90.0% since 2026-12-01": that would compare a day's volume with the TVL.
+    const [latest] = (await t.call("GET", `${t.base}/signals`, ALICE)).body;
+    expect(latest.summary).toBe("stableflow 24h bridge volume: $1.00M");
+    await t.call("PATCH", t.base, ADMIN, { metrics: [{ key: "tvl" }] });
+    const [card] = (await t.call("GET", `${t.base}/results`, ALICE)).body.cards;
+    expect(card).toMatchObject({ key: "tvl", label: "24h bridge volume", value: 1_000_000, previous: null, unit: "usd" });
+  });
+
   it("turns new Notion lines into a product-change signal and pending facts", async () => {
     const splitterCalls: string[] = [];
     const t = await setup((req) => {
