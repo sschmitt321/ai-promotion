@@ -1,6 +1,7 @@
 import * as React from "react"
 
 import { DashboardShell, type NavGroup } from "@/components/dashboard-shell"
+import { Select } from "@/components/gaps/primitives"
 import { Toaster } from "@/components/ui/toast-stack"
 import { ApiError, api, devUser, type Me, type Project } from "@/lib/api"
 import { useHashRoute, useLoad } from "@/lib/hooks"
@@ -103,7 +104,7 @@ export function App() {
 
   const switcher =
     projects.data && projects.data.length > 1 ? (
-      <select
+      <Select
         aria-label={t("nav.projects")}
         value={project?.id ?? ""}
         onChange={(e) => route.navigate(e.target.value ? `#/p/${e.target.value}/${route.page}` : "#/")}
@@ -115,7 +116,7 @@ export function App() {
             {p.name}
           </option>
         ))}
-      </select>
+      </Select>
     ) : null
 
   let page: React.ReactNode

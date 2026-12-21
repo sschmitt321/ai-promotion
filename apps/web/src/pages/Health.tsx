@@ -1,6 +1,6 @@
 import * as React from "react"
 
-import { Button, Card, EmptyState, StatusBadge, type BadgeTone } from "@/components/gaps/primitives"
+import { Button, Card, EmptyState, Select, StatusBadge, type BadgeTone } from "@/components/gaps/primitives"
 import { LoadError, PageHeader } from "@/components/page"
 import { AsyncButton } from "@/components/localized"
 import { Sparkline } from "@/components/ui/sparkline"
@@ -111,7 +111,7 @@ function FoundationCard({ projectId, tasks, onChanged }: { projectId: string; ta
                   onBlur={(e) => e.target.value !== (task.owner ?? "") && patch(task.id, { owner: e.target.value })}
                   className="h-8 w-40 rounded-lg border border-input bg-background px-2 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 />
-                <select
+                <Select
                   aria-label={t("health.foundation")}
                   value={task.status}
                   onChange={(e) => patch(task.id, { status: e.target.value as Task["status"] })}
@@ -120,7 +120,7 @@ function FoundationCard({ projectId, tasks, onChanged }: { projectId: string; ta
                   <option value="open">{t("health.open")}</option>
                   <option value="in_progress">{t("health.inProgress")}</option>
                   <option value="done">{t("health.done")}</option>
-                </select>
+                </Select>
               </>
             ) : (
               <StatusBadge tone="success">{t("health.done")}</StatusBadge>
